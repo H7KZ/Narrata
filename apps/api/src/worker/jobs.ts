@@ -95,11 +95,24 @@ export async function runJob(
 ): Promise<SessionStatus> {
   const { ports, sessions } = deps;
   // events are written in order; a failed write must not be lost silently, so they are chained
+  // a failed write is kept and re-thrown at the next flush (never an unhandled rejection)
   let chain = Promise.resolve();
+  let failed: unknown;
   const onEvent = (event: CascadeEvent) => {
-    chain = chain.then(() => sessions.emit(id, { type: "cascade", event }).then(() => undefined));
+    chain = chain
+      .then(() => sessions.emit(id, { type: "cascade", event }))
+      .then(
+        () => undefined,
+        (err: unknown) => {
+          failed ??= err;
+        },
+      );
   };
-  const flush = () => chain;
+  const flush = async () => {
+    await chain;
+    if (failed !== undefined)
+      throw failed instanceof Error ? failed : new Error("Writing a job event failed.", { cause: failed });
+  };
   const cmd = job.command;
   const input = (await sessions.get(id)).input;
   const dir = sessions.runDir(id);

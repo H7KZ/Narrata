@@ -113,6 +113,7 @@ export async function harness(
       await rt.close();
     },
     async abandon() {
+      worker?.halt();
       hub.close();
       await listener.close();
       await rt.close();

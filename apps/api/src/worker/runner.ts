@@ -27,6 +27,8 @@ export interface Worker {
   /** Claims jobs until the queue is empty or concurrency is full (tests call it directly). */
   tick(): Promise<void>;
   running(): number;
+  /** Stops polling and listening at once, without waiting for running jobs (crash simulation). */
+  halt(): void;
 }
 
 /** User-facing message for a failed job: domain messages pass, internals do not. */
@@ -166,6 +168,12 @@ export function startWorker(opts: WorkerOptions): Worker {
   return {
     tick,
     running: () => active.size,
+    halt() {
+      stopped = true;
+      offJobs();
+      offCancel();
+      clearInterval(poll);
+    },
     async stop() {
       stopped = true;
       offJobs();
