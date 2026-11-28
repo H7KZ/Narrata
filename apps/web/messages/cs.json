@@ -236,5 +236,17 @@
       "deleted": "Zadání smazáno",
       "average": "Průměrně nalezeno"
     }
+  },
+  "apiDocs": {
+    "title": "API",
+    "lede": "Narrata má veřejné REST API pro firmy a datové pipeline. Stejné endpointy používá i tato aplikace.",
+    "quickstart": "Rychlý start",
+    "quickstartBody": "Úlohy, které volají jazykový model, poběží s vaším klíčem v hlavičkách x-llm-*. Server ho drží jen zašifrovaný po dobu úlohy. Bez klíče se přehrávají jen nahrané příklady.",
+    "events": "Průběh sledujte přes Server-Sent Events na /sessions/'{id}'/events; po připojení se přehrají i starší události.",
+    "parameters": "Parametry",
+    "body": "Tělo požadavku",
+    "responses": "Odpovědi",
+    "contents": "Obsah",
+    "error": "Popis API se nepodařilo načíst."
   }
 }

@@ -58,6 +58,22 @@ describe("api", () => {
     expect((await post(`"${"x".repeat(3 * 1024 * 1024)}"`)).status).toBe(413);
   });
 
+  it("GET /openapi.json describes every public route with schemas from the contracts", async () => {
+    const doc = (await (await h.app.request("/openapi.json")).json()) as {
+      openapi: string;
+      paths: Record<
+        string,
+        Record<string, { requestBody?: { content: Record<string, { schema: { properties?: object } }> } }>
+      >;
+    };
+    expect(doc.openapi).toBe("3.1.0");
+    expect(Object.keys(doc.paths)).toEqual(
+      expect.arrayContaining(["/sessions", "/sessions/{id}/commands", "/assignments/{id}/submissions"]),
+    );
+    const create = doc.paths["/sessions"]?.post?.requestBody?.content["application/json"]?.schema;
+    expect(create?.properties).toHaveProperty("story");
+  });
+
   it("unknown routes → JSON 404", async () => {
     const res = await h.app.request("/nope");
     expect(res.status).toBe(404);

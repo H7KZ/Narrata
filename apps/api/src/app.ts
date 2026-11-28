@@ -13,6 +13,7 @@ import type { ApiConfig } from "./config";
 import type { Db } from "./db/client";
 import { clientIdentity, rateLimit } from "./http/client";
 import type { EventHub } from "./http/eventHub";
+import { openApiDocument } from "./openapi";
 import type { Orchestrator } from "./orchestrator";
 import { assignmentRoutes } from "./routes/assignments";
 import { scenarioRoutes } from "./routes/scenarios";
@@ -63,6 +64,7 @@ export function createApp(cfg: ApiConfig, deps: AppDeps) {
         return c.json({ error: "database unavailable" }, 503);
       }
     })
+    .get("/openapi.json", (c) => c.json(openApiDocument(cfg.version)))
     .get("/gallery", async (c) => c.json({ items: await deps.orchestrator.gallery() }))
     .route("/scenarios", scenarioRoutes(cfg))
     .route("/assignments", assignmentRoutes(deps.teaching))

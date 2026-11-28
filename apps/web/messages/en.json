@@ -236,5 +236,17 @@
       "deleted": "Assignment deleted",
       "average": "Found on average"
     }
+  },
+  "apiDocs": {
+    "title": "API",
+    "lede": "Narrata has a public REST API for companies and data pipelines. This app uses the same endpoints.",
+    "quickstart": "Quick start",
+    "quickstartBody": "Jobs that call a language model run with your key in the x-llm-* headers. The server keeps it encrypted only while the job runs. Without a key only recorded examples replay.",
+    "events": "Follow progress with Server-Sent Events on /sessions/'{id}'/events; older events replay on connect.",
+    "parameters": "Parameters",
+    "body": "Request body",
+    "responses": "Responses",
+    "contents": "Contents",
+    "error": "The API description could not be loaded."
   }
 }
