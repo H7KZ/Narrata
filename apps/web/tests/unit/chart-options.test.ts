@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { barOptions, heatmapOptions, lineOptions } from "../../components/charts/options";
+import { barOptions, escapeHtml, heatmapOptions, lineOptions } from "../../components/charts/options";
 import { THEMES } from "../../components/charts/theme";
 
 const light = THEMES.light;
@@ -82,5 +82,22 @@ describe("barOptions / heatmapOptions", () => {
     );
     expect((o.series as { data: number[][] }[])[0]?.data).toEqual([[1, 1, 9]]);
     expect((o.visualMap as { inRange: { color: string[] } }).inRange.color).toEqual([...light.ramp]);
+  });
+});
+
+describe("tooltip safety", () => {
+  it("heatmap tooltips escape labels that come from the data", () => {
+    const o = heatmapOptions(
+      {
+        rows: ['<img src=x onerror="alert(1)">'],
+        cols: ["2026-01"],
+        cells: [{ row: '<img src=x onerror="alert(1)">', col: "2026-01", value: 1 }],
+      },
+      light,
+    );
+    const html = (o.tooltip as { formatter: (p: unknown) => string }).formatter({ value: [0, 0, 1] });
+    expect(html).not.toContain("<img");
+    expect(html).toContain("&lt;img");
+    expect(escapeHtml(`a&"'`)).toBe("a&amp;&quot;&#39;");
   });
 });

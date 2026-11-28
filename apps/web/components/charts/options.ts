@@ -10,6 +10,17 @@ export type Row = Record<string, unknown>;
 export type SeriesSpec = { key: string; label: string; dashed?: boolean; color?: number };
 export type Marker = { date: string; label: string };
 
+const HTML_ESCAPES: Record<string, string> = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;",
+};
+
+/** Text safe to place in an HTML tooltip string. */
+export const escapeHtml = (s: string): string => s.replace(/[&<>"']/g, (c) => HTML_ESCAPES[c] ?? c);
+
 /** Axis category text of a cell: primitives as text, anything else empty. */
 const cellText = (v: unknown): string =>
   typeof v === "string" || typeof v === "number" || typeof v === "boolean" ? String(v) : "";
@@ -198,7 +209,8 @@ export function heatmapOptions(
       trigger: "item",
       formatter: (p: unknown) => {
         const { value } = p as { value: [number, number, number] };
-        return `${input.rows[value[1]] ?? ""} · ${input.cols[value[0]] ?? ""}<br/><b>${formatNumber(value[2], input.locale)}</b>`;
+        // labels come from generated data: escaped, because ECharts renders this string as HTML
+        return `${escapeHtml(input.rows[value[1]] ?? "")} · ${escapeHtml(input.cols[value[0]] ?? "")}<br/><b>${escapeHtml(formatNumber(value[2], input.locale))}</b>`;
       },
     },
     xAxis: { type: "category", data: input.cols, ...axisCommon(theme), splitLine: { show: false } },
