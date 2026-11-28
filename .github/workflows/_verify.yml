@@ -95,3 +95,8 @@ jobs:
 
       - name: Verify
         run: pnpm verify
+
+      # replays the recorded cascade offline: catches anything that changes an LLM cache key
+      # (prompts, schemas), which would silently break the gallery, demo and evals
+      - name: Replay LLM evals (offline)
+        run: pnpm evals
