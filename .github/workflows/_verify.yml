@@ -54,6 +54,21 @@ jobs:
     env:
       LLM_OFFLINE: "1"
       CI: "true"
+      TEST_DATABASE_URL: postgres://narrata:narrata@localhost:5432/narrata_test
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: narrata
+          POSTGRES_PASSWORD: narrata
+          POSTGRES_DB: narrata_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U narrata -d narrata_test"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
     steps:
       - name: Checkout Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

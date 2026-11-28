@@ -3,7 +3,8 @@ import { readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { fakeGenerate, makeTempDir } from "@narrata/test-utils";
-import { createLlm, LlmCacheMiss, LlmOutputInvalid, resolveModel } from "../../src/client";
+import { createLlm, LlmCacheMiss, LlmOutputInvalid } from "../../src/client";
+import { resolveModel } from "../../src/providers";
 import { readLlmEnv } from "../../src/env";
 
 const Person = z.object({ name: z.string(), age: z.number().int() });
@@ -67,7 +68,7 @@ describe("readLlmEnv", () => {
   });
 
   it("rejects a malformed model id with a readable message", () => {
-    expect(() => readLlmEnv({ LLM_MODEL: "gpt" })).toThrow(/anthropic:<model>/);
+    expect(() => readLlmEnv({ LLM_MODEL: "gpt" })).toThrow(/<provider>:<model>/);
   });
 
   it("accepts a groq model id (model names may contain a slash)", () => {
@@ -112,7 +113,16 @@ describe("resolveModel", () => {
   });
 
   it("rejects an unknown provider", () => {
-    expect(() => resolveModel("mistral:x")).toThrow(/Unknown LLM provider/);
+    expect(() => resolveModel("cohere:x")).toThrow(/Unknown LLM provider/);
+  });
+
+  it("uses the user's key and refuses a key for another provider", () => {
+    const model = resolveModel("openrouter:meta/llama", { provider: "openrouter", apiKey: "k" });
+    if (typeof model === "string") throw new Error("expected a model instance");
+    expect(model.provider).toMatch(/^openrouter/);
+    expect(() => resolveModel("openai:gpt", { provider: "anthropic", apiKey: "k" })).toThrow(
+      /key is for anthropic/,
+    );
   });
 });
 

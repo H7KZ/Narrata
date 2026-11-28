@@ -22,7 +22,36 @@ export function cacheKey(parts: {
     .slice(0, 32);
 }
 
-export class DiskCache {
+/** Where recorded LLM outputs live. Sync or async, so the disk cache and Postgres share one interface. */
+export interface LlmCache {
+  get(key: string): CacheEntry | undefined | Promise<CacheEntry | undefined>;
+  set(entry: CacheEntry): void | Promise<void>;
+}
+
+/**
+ * Reads from each cache in order, writes to `write` only. The API reads Postgres first, then the
+ * read-only recordings shipped in the image (gallery and demo replays), and records into Postgres.
+ */
+export class LayeredCache implements LlmCache {
+  constructor(
+    private readonly read: readonly LlmCache[],
+    private readonly write: LlmCache,
+  ) {}
+
+  async get(key: string): Promise<CacheEntry | undefined> {
+    for (const c of this.read) {
+      const hit = await c.get(key);
+      if (hit) return hit;
+    }
+    return undefined;
+  }
+
+  async set(entry: CacheEntry): Promise<void> {
+    await this.write.set(entry);
+  }
+}
+
+export class DiskCache implements LlmCache {
   /** `trace`: a file that gets the key of every hit appended (LLM_CACHE_TRACE), to commit only what a replay reads. */
   constructor(
     private readonly dir: string,

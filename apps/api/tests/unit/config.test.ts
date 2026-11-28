@@ -15,9 +15,20 @@ describe("loadConfig", () => {
     expect(() => loadConfig({ API_FAKE: "llm" }, "/repo")).toThrow(/API_FAKE/);
   });
 
-  it("RUNS_DIR moves session state (relative to the repo root)", () => {
-    expect(loadConfig({}, "/repo").runsDir.replaceAll("\\", "/")).toBe("/repo/runs");
-    expect(loadConfig({ RUNS_DIR: "runs-b" }, "/repo").runsDir.replaceAll("\\", "/")).toMatch(/runs-b$/);
+  it("production needs CREDENTIALS_SECRET and never allows server env keys", () => {
+    expect(() => loadConfig({ NODE_ENV: "production" }, "/repo")).toThrow(/CREDENTIALS_SECRET/);
+    const secret = "a".repeat(64);
+    expect(loadConfig({ NODE_ENV: "production", CREDENTIALS_SECRET: secret }, "/repo").allowEnvKeys).toBe(
+      false,
+    );
+    expect(() =>
+      loadConfig({ NODE_ENV: "production", CREDENTIALS_SECRET: secret, ALLOW_ENV_KEYS: "1" }, "/repo"),
+    ).toThrow(/ALLOW_ENV_KEYS/);
+    expect(loadConfig({}, "/repo").allowEnvKeys).toBe(true);
+  });
+
+  it("rejects a credentials secret that is not 32 bytes", () => {
+    expect(() => loadConfig({ CREDENTIALS_SECRET: "short" }, "/repo")).toThrow(/32 bytes/);
   });
 
   it("CORS_ORIGIN takes a comma list", () => {

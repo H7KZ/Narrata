@@ -1,17 +1,36 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { testClient } from "hono/testing";
-import { REPO_ROOT, loadScenarioFixture } from "@narrata/test-utils";
-import { createApp } from "../../src/app";
-import { loadConfig } from "../../src/config";
+import { loadScenarioFixture } from "@narrata/test-utils";
+import { harness, type Harness } from "../support/harness";
 
-const app = createApp(loadConfig({}, REPO_ROOT));
-const client = testClient(app);
+let h: Harness;
+let client: ReturnType<typeof testClient<Harness["app"]>>;
+beforeAll(async () => {
+  h = await harness({ worker: false, env: { APP_VERSION: "test-1" } });
+  client = testClient(h.app);
+});
+afterAll(async () => {
+  await h.close();
+  await h.drop();
+});
 
 describe("api", () => {
-  it("GET /health", async () => {
+  it("GET /health and /ready", async () => {
     const res = await client.health.$get();
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ status: "ok", version: "0.1.0" });
+    expect(await res.json()).toEqual({ status: "ok", version: "test-1" });
+    expect((await h.app.request("/ready")).status).toBe(200);
+  });
+
+  it("sends security headers", async () => {
+    const res = await h.app.request("/health");
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(res.headers.get("x-frame-options")).toBeTruthy();
+  });
+
+  it("GET /gallery lists curated sessions (none yet)", async () => {
+    const res = await h.app.request("/gallery");
+    expect(await res.json()).toEqual({ items: [] });
   });
 
   it("GET /scenarios lists scenario files", async () => {
@@ -24,34 +43,24 @@ describe("api", () => {
     expect((await client.scenarios[":id"].$get({ param: { id: "..%2Fpackage" } })).status).toBe(404);
   });
 
-  it("POST /scenarios/validate returns 200 for a valid scenario", async () => {
-    const res = await app.request("/scenarios/validate", {
-      method: "POST",
-      body: JSON.stringify(loadScenarioFixture("supplier_delay")),
-      headers: { "content-type": "application/json" },
-    });
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true, errors: [] });
+  it("POST /scenarios/validate: 200 valid, 422 actionable errors, 400 malformed, 413 huge", async () => {
+    const post = (body: string) =>
+      h.app.request("/scenarios/validate", {
+        method: "POST",
+        body,
+        headers: { "content-type": "application/json" },
+      });
+    expect((await post(JSON.stringify(loadScenarioFixture("supplier_delay")))).status).toBe(200);
+    const bad = await post(JSON.stringify({ meta: {} }));
+    expect(bad.status).toBe(422);
+    expect(((await bad.json()) as { errors: unknown[] }).errors.length).toBeGreaterThan(0);
+    expect((await post("{not json")).status).toBe(400);
+    expect((await post(`"${"x".repeat(3 * 1024 * 1024)}"`)).status).toBe(413);
   });
 
-  it("POST /scenarios/validate returns 422 with actionable errors", async () => {
-    const res = await app.request("/scenarios/validate", {
-      method: "POST",
-      body: JSON.stringify({ meta: {} }),
-      headers: { "content-type": "application/json" },
-    });
-    expect(res.status).toBe(422);
-    const body = (await res.json()) as { ok: boolean; errors: { path: string }[] };
-    expect(body.ok).toBe(false);
-    expect(body.errors.length).toBeGreaterThan(0);
-  });
-
-  it("POST /scenarios/validate returns 400 for malformed JSON", async () => {
-    const res = await app.request("/scenarios/validate", {
-      method: "POST",
-      body: "{not json",
-      headers: { "content-type": "application/json" },
-    });
-    expect(res.status).toBe(400);
+  it("unknown routes → JSON 404", async () => {
+    const res = await h.app.request("/nope");
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "Not found" });
   });
 });

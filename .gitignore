@@ -28,3 +28,4 @@ runs-*/
 .claude/worktrees/
 .worktrees/
 .DS_Store
+data/

@@ -28,12 +28,12 @@
     },
     "test": {
       "dependsOn": ["transit"],
-      "env": ["LLM_OFFLINE", "EVAL_LIVE"],
+      "env": ["LLM_OFFLINE", "EVAL_LIVE", "TEST_DATABASE_URL"],
       "outputs": []
     },
     "test:unit": {
       "dependsOn": ["transit"],
-      "env": ["LLM_OFFLINE"],
+      "env": ["LLM_OFFLINE", "TEST_DATABASE_URL"],
       "outputs": []
     },
     "dev": {

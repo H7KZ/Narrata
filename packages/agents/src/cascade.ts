@@ -1,10 +1,9 @@
 /**
- * Cascade orchestrator (SPEC §3.A). Every step writes runs/<runId>/NN_name.json.
+ * Cascade orchestrator (SPEC §3.A). Every step writes `NN_name.json` into the run dir (`RunDir`).
  * An existing artifact file is reused instead of calling the agent again, so a hand-edited
  * artifact re-runs only the steps after it (SPEC §2 rule 9) — delete later files to recompute them.
  */
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { z } from "zod";
 import { LlmCacheMiss, LlmOutputInvalid, type Llm } from "@narrata/llm";
@@ -31,11 +30,14 @@ import {
   type Feedback,
   type Stage,
 } from "./loop";
+import { fsRunDir, writeJson, type RunDir } from "./runDir";
 import { a1Company, a2Model, a3Influences, a4Story, type CascadeInput } from "./steps";
 
 export interface CascadeOptions {
   llm: Llm;
-  runsDir: string;
+  /** Where the artifacts live (Postgres in the API). Default: the folder `runsDir/runId` (CLI, tests). */
+  dir?: RunDir;
+  runsDir?: string;
   runId: string;
   /** Stop after this step (inclusive). Default: 05_scenario. */
   until?: ArtifactName;
@@ -80,8 +82,11 @@ export class CascadeRunMismatch extends Error {
 }
 
 export async function runCascade(input: CascadeInput, opts: CascadeOptions) {
-  const dir = join(opts.runsDir, opts.runId);
-  mkdirSync(dir, { recursive: true });
+  if (!opts.dir && opts.runsDir === undefined) throw new Error("runCascade needs `dir` or `runsDir`.");
+  const fsDir = opts.dir ? undefined : fsRunDir(join(opts.runsDir ?? "", opts.runId));
+  const run: RunDir = opts.dir ?? (fsDir as RunDir);
+  /** Folder of a filesystem run (CLI, evals); undefined for a Postgres-backed run. */
+  const dir = fsDir?.path;
   const order = CASCADE_STEPS;
   const until = opts.until ?? "05_scenario";
   if (!order.includes(until))
@@ -90,10 +95,10 @@ export async function runCascade(input: CascadeInput, opts: CascadeOptions) {
 
   async function step<T>(name: ArtifactName, schema: z.ZodType<T>, produce: () => Promise<T>): Promise<T> {
     opts.signal?.throwIfAborted();
-    const file = join(dir, `${name}.json`);
-    if (existsSync(file)) {
+    const existing = await run.read(`${name}.json`);
+    if (existing !== undefined) {
       opts.onEvent?.({ type: "step.done", step: name, cached: true });
-      return schema.parse(JSON.parse(readFileSync(file, "utf8")));
+      return schema.parse(JSON.parse(existing));
     }
     opts.onEvent?.({ type: "step.started", step: name });
     let value: T;
@@ -104,67 +109,59 @@ export async function runCascade(input: CascadeInput, opts: CascadeOptions) {
         throw new CascadeStepError(name, err);
       throw err;
     }
-    writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
+    await writeJson(run, `${name}.json`, value);
     opts.onEvent?.({ type: "step.done", step: name, cached: false });
     return value;
   }
 
   // Reusing a run dir with a different story would silently mix artifacts of two stories.
-  const inputFile = join(dir, "00_input.json");
   const inputJson = `${JSON.stringify(input, null, 2)}\n`;
-  if (existsSync(inputFile) && readFileSync(inputFile, "utf8") !== inputJson) {
-    throw new CascadeRunMismatch(opts.runId);
-  }
-  writeFileSync(inputFile, inputJson);
+  const storedInput = await run.read("00_input.json");
+  if (storedInput !== undefined && storedInput !== inputJson) throw new CascadeRunMismatch(opts.runId);
+  await run.write("00_input.json", inputJson);
+
   const rejected =
-    (name: ArtifactName, key?: string) => (n: number, value: unknown, feedback: Feedback, stage: Stage) => {
+    (name: ArtifactName, key?: string) =>
+    async (n: number, value: unknown, feedback: Feedback, stage: Stage) => {
       // a schema-invalid answer may have no value at all; keep the file parseable for a resume
-      writeFileSync(join(dir, `${name}.rejected-${n}.json`), `${JSON.stringify(value ?? null, null, 2)}\n`);
+      await writeJson(run, `${name}.rejected-${n}.json`, value ?? null);
       if (key !== undefined)
-        writeFileSync(
-          join(dir, `${name}.rejected-${n}.feedback.json`),
-          `${JSON.stringify({ key, stage, feedback }, null, 2)}\n`,
-        );
+        await writeJson(run, `${name}.rejected-${n}.feedback.json`, { key, stage, feedback });
     };
   // the last rejected answer of a step, so a retry after the step gave up continues from it
-  const lastRejected = (name: ArtifactName) => join(dir, `${name}.rejected-last.json`);
-  const llm = (name: ArtifactName, check?: (value: unknown) => CompileError[]) =>
-    withSchemaRetry(opts.llm, name, {
+  const lastRejected = (name: ArtifactName) => `${name}.rejected-last.json`;
+  const llm = async (name: ArtifactName, check?: (value: unknown) => CompileError[]) => {
+    const stored = await run.read(lastRejected(name));
+    const previous = stored === undefined ? undefined : (JSON.parse(stored) as RejectedAnswer);
+    return withSchemaRetry(opts.llm, name, {
       onEvent: opts.onEvent,
       signal: opts.signal,
       check,
-      resume: (key) => {
-        const file = lastRejected(name);
-        if (!existsSync(file)) return undefined;
-        const answer = JSON.parse(readFileSync(file, "utf8")) as RejectedAnswer;
-        return answer.key === key ? answer : undefined;
-      },
-      onRejected: (answer) => {
-        writeFileSync(lastRejected(name), `${JSON.stringify(answer, null, 2)}\n`);
-      },
+      resume: (key) => (previous?.key === key ? previous : undefined),
+      onRejected: (answer) => writeJson(run, lastRejected(name), answer),
     });
-  const company = await step("01_company", CompanySpec, () => a1Company(llm("01_company"), input));
-  if (!shouldRun("02_model")) return { dir, company };
-  const model = await step("02_model", DataModel, () =>
-    a2Model(
-      llm("02_model", (v) => checkModelShape(DataModel.parse(v))),
-      input,
-      company,
-    ),
+  };
+
+  const company = await step("01_company", CompanySpec, async () =>
+    a1Company(await llm("01_company"), input),
   );
-  if (!shouldRun("03_influences")) return { dir, company, model };
-  const influences = await step("03_influences", Influences, () =>
+  if (!shouldRun("02_model")) return { dir, run, company };
+  const model = await step("02_model", DataModel, async () =>
+    a2Model(await llm("02_model", (v) => checkModelShape(DataModel.parse(v))), input, company),
+  );
+  if (!shouldRun("03_influences")) return { dir, run, company, model };
+  const influences = await step("03_influences", Influences, async () =>
     a3Influences(
-      llm("03_influences", (v) => checkInfluenceRefs(Influences.parse(v), model)),
+      await llm("03_influences", (v) => checkInfluenceRefs(Influences.parse(v), model)),
       input,
       company,
       model,
     ),
   );
-  if (!shouldRun("04_story")) return { dir, company, model, influences };
-  const drafted = await step("04_story", StoryPlan, () =>
+  if (!shouldRun("04_story")) return { dir, run, company, model, influences };
+  const drafted = await step("04_story", StoryPlan, async () =>
     a4Story(
-      llm("04_story", (v) => {
+      await llm("04_story", (v) => {
         const plan = StoryPlan.parse(v);
         // curves and story points go into 05 verbatim, so A5 cannot repair them: check them here
         return [
@@ -182,8 +179,8 @@ export async function runCascade(input: CascadeInput, opts: CascadeOptions) {
   // an edited 04_story (curve editor, by hand) skipped A4's checks and goes into 05 verbatim, where A5
   // cannot repair it (user run: a point added in the editor had no entity, A5 burnt 5 attempts on it).
   // Complete what the curve scopes already say, and fail before A5 on whatever is still wrong.
-  const story = completeStory(dir, drafted, model.entities);
-  if (!shouldRun("05_scenario")) return { dir, company, model, influences, story };
+  const story = await completeStory(run, drafted, model.entities);
+  if (!shouldRun("05_scenario")) return { dir, run, company, model, influences, story };
   const scenario = await step("05_scenario", Scenario, async () => {
     const storyErrors = checkStoryRefs({
       entities: model.entities,
@@ -198,9 +195,9 @@ export async function runCascade(input: CascadeInput, opts: CascadeOptions) {
         ),
       );
     // a new run after A5 gave up continues from its best rejected attempt for the same story, with the
-    // history of all of them: with the disk cache, starting over at attempt 1 would only replay the same answers
+    // history of all of them: with the cache, starting over at attempt 1 would only replay the same answers
     const key = storyKey(story);
-    const resume = bestRejected(dir, "05_scenario", key);
+    const resume = await bestRejected(run, "05_scenario", key);
     const res = await a5Detail(
       opts.llm,
       { input, runId: opts.runId, model, influences, story },
@@ -227,22 +224,26 @@ export async function runCascade(input: CascadeInput, opts: CascadeOptions) {
     }
     opts.onEvent?.({
       type: "log",
-      message: `Krok A5 ani po ${res.iterations} pokusech nesestavil platný scénář. Neúspěšné pokusy jsou v 05_scenario.rejected-N.json; uprav 04_story nebo nahraj 05_scenario ručně.`,
+      message: `Krok A5 ani po ${res.iterations} pokusech nesestavil platný scénář. Uprav příběh v editoru nebo zkus jiný model.`,
     });
     throw new CascadeStepError(
       "05_scenario",
       new Error(`Scenario does not compile:\n${formatFeedback(res.feedback)}`),
     );
   });
-  return { dir, company, model, influences, story, scenario };
+  return { dir, run, company, model, influences, story, scenario };
 }
 
 /** 04_story with entities filled from curve scopes; written back when that changed something. */
-function completeStory(dir: string, story: StoryPlan, entities: DataModel["entities"]): StoryPlan {
+async function completeStory(
+  run: RunDir,
+  story: StoryPlan,
+  entities: DataModel["entities"],
+): Promise<StoryPlan> {
   const storyPoints = fillStoryEntities({ entities, curves: story.curves, storyPoints: story.storyPoints });
   if (JSON.stringify(storyPoints) === JSON.stringify(story.storyPoints)) return story;
   const done = { ...story, storyPoints };
-  writeFileSync(join(dir, "04_story.json"), `${JSON.stringify(done, null, 2)}\n`);
+  await writeJson(run, "04_story.json", done);
   return done;
 }
 
@@ -258,10 +259,10 @@ function storyKey(story: { storyPoints: unknown; curves: unknown; expectations: 
  * The rejected attempts of `name` made for this story: the best one (stage reached, then fewest errors;
  * the later one on a tie) with its feedback, the history of all of them, and the highest attempt number.
  */
-function bestRejected(dir: string, name: ArtifactName, key: string) {
+async function bestRejected(run: RunDir, name: ArtifactName, key: string) {
   const suffix = ".feedback.json";
   const prefix = `${name}.rejected-`;
-  const ns = readdirSync(dir)
+  const ns = (await run.list())
     .filter((f) => f.startsWith(prefix) && f.endsWith(suffix))
     .map((f) => Number(f.slice(prefix.length, -suffix.length)))
     .filter((n) => Number.isInteger(n))
@@ -269,11 +270,9 @@ function bestRejected(dir: string, name: ArtifactName, key: string) {
   const history: Attempt[] = [];
   let best: { n: number; rank: number; feedback: Feedback; previous: unknown } | undefined;
   for (const n of ns) {
-    const side = JSON.parse(readFileSync(join(dir, `${prefix}${n}${suffix}`), "utf8")) as {
-      key: string;
-      stage?: Stage;
-      feedback: Feedback;
-    };
+    const text = await run.read(`${prefix}${n}${suffix}`);
+    if (text === undefined) continue;
+    const side = JSON.parse(text) as { key: string; stage?: Stage; feedback: Feedback };
     if (side.key !== key) continue;
     // files written before stages were stored: an expectation failure means the story gate was reached
     const stage: Stage =
@@ -286,7 +285,7 @@ function bestRejected(dir: string, name: ArtifactName, key: string) {
     if (best && rank < best.rank) continue;
     let previous: unknown;
     try {
-      previous = JSON.parse(readFileSync(join(dir, `${prefix}${n}.json`), "utf8"));
+      previous = JSON.parse((await run.read(`${prefix}${n}.json`)) ?? "");
     } catch {
       continue; // an older run wrote "undefined" for an answer that had no value
     }

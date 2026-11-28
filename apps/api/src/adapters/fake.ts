@@ -1,8 +1,8 @@
 /**
- * Fake ports: deterministic, no LLM, no DuckDB. Used by the API tests and by `API_PORTS=fake`
- * (frontend / noiser development without API keys or a recorded cache). Not for the demo.
+ * Fake ports: deterministic, no LLM, no DuckDB. Used by the API tests and by `API_FAKE`
+ * (frontend development and e2e without API keys or a recorded cache).
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ArtifactName } from "@narrata/schema/artifacts";
 import type { Scenario } from "@narrata/schema/scenario";
@@ -118,9 +118,9 @@ export function fakePorts(opts: FakeOptions) {
     cascade: {
       async run(_input, { dir, until, onEvent, signal, expectations }) {
         for (const name of ORDER.slice(0, ORDER.indexOf(until) + 1)) {
-          const file = join(dir, `${name}.json`);
+          const file = `${name}.json`;
           onEvent({ type: "step.started", step: name });
-          if (existsSync(file)) {
+          if ((await dir.read(file)) !== undefined) {
             onEvent({ type: "step.done", step: name, cached: true });
             continue;
           }
@@ -134,7 +134,7 @@ export function fakePorts(opts: FakeOptions) {
             if (gated.length) throw new Error(`fake story gate failed: ${gated.join(", ")}`);
             onEvent({ type: "loop.iteration", step: name, n: 1, ok: true, feedback: [] });
           }
-          writeFileSync(file, JSON.stringify(artifacts[name]));
+          await dir.write(file, JSON.stringify(artifacts[name]));
           calls.produced.push(name);
           onEvent({ type: "step.done", step: name, cached: false });
         }
@@ -164,6 +164,17 @@ export function fakePorts(opts: FakeOptions) {
     dataer: {
       store(run, dbPath) {
         writeFileSync(dbPath, JSON.stringify({ meta: run.meta, storyPoints: run.storyPoints }));
+        return Promise.resolve();
+      },
+      // the fake "database" is a JSON file: carried through Postgres as one blob
+      pack(dbPath) {
+        const parquet = readFileSync(dbPath);
+        return Promise.resolve([{ name: "fake", visibility: "observed", columns: [], rowCount: 0, parquet }]);
+      },
+      unpack(tables, dbPath) {
+        const blob = tables.find((t) => t.name === "fake");
+        if (!blob) return Promise.reject(new Error("fake dataset has no blob"));
+        writeFileSync(dbPath, blob.parquet);
         return Promise.resolve();
       },
       evidence(dbPath, expectations) {
@@ -208,6 +219,9 @@ export function fakePorts(opts: FakeOptions) {
           filename: `dataset.${format}`,
           contentType: "application/octet-stream",
         });
+      },
+      score(_dbPath, report) {
+        return Promise.resolve({ report, score: { recall: 1, precision: 1, matched: [] } });
       },
       async detective(_dbPath, { onEvent, signal }) {
         if (opts.delayMs) await wait(opts.delayMs, signal);

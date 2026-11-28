@@ -59,8 +59,31 @@ export const SessionState = z.object({
   input: SessionInput,
   datasets: z.array(DatasetInfo),
   error: z.string().optional(),
+  /** Slug of a curated gallery session: read-only, replayed from recordings, never expires. */
+  gallery: z.string().optional(),
 });
 export type SessionState = z.infer<typeof SessionState>;
+
+/** One curated example in the gallery (GET /gallery). */
+export const GalleryMeta = z.object({
+  title: z.string(),
+  summary: z.string(),
+  tags: z.array(z.string()),
+  /** Hash of the case file the session was seeded from (reseed on change). */
+  hash: z.string(),
+});
+export type GalleryMeta = z.infer<typeof GalleryMeta>;
+
+export const GalleryItem = z.object({
+  slug: z.string(),
+  sessionId: z.string(),
+  input: SessionInput,
+  datasets: z.number().int().nonnegative(),
+  title: z.string(),
+  summary: z.string(),
+  tags: z.array(z.string()),
+});
+export type GalleryItem = z.infer<typeof GalleryItem>;
 
 /** UI story-editor settings applied to 05_scenario before the engine runs (apps/api/src/settings.ts). */
 export const GenerationSettings = z.object({

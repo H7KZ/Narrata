@@ -18,3 +18,5 @@ export { runDetective, DetectiveStep, DETECTIVE_MAX_STEPS, type DetectiveEvent }
 export { detective } from "./detective/index";
 export { listTables, previewTable, PREVIEW_MAX_ROWS } from "./preview/tables";
 export { exportDataset, EXPORT_FORMATS, type ExportFormat, type ExportResult } from "./export/index";
+export { packRun, unpackRun, type PackedTable } from "./store/parquet";
+export { QueryTimeout } from "./store/duckdb";

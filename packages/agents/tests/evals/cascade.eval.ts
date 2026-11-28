@@ -54,7 +54,7 @@ describe("cascade evals", () => {
         expect(res.story?.expectations.length ?? 0).toBeGreaterThan(0);
         const compiled = compileScenario(res.scenario);
         if (!compiled.ok) throw new Error(`05_scenario does not compile: ${JSON.stringify(compiled.errors)}`);
-        const gate = await expectationGate(compiled.scenario, res.dir);
+        const gate = await expectationGate(compiled.scenario, res.dir ?? runsDir);
         mkdirSync(resultsDir, { recursive: true });
         writeFileSync(
           join(resultsDir, `${c.id}.result.json`),

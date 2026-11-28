@@ -5,8 +5,8 @@ import { z } from "zod";
 const ModelId = z
   .string()
   .regex(
-    /^(anthropic|openai|groq):.+$/,
-    'LLM_MODEL must be "anthropic:<model>", "openai:<model>" or "groq:<model>"',
+    /^(anthropic|openai|google|groq|mistral|openrouter|openai-compatible):.+$/,
+    'LLM_MODEL must be "<provider>:<model>" with provider anthropic, openai, google, groq, mistral, openrouter or openai-compatible',
   );
 
 /** LLM_MODEL_<SCHEMA_NAME>, e.g. LLM_MODEL_05_SCENARIO, overrides the model for that call only. */
