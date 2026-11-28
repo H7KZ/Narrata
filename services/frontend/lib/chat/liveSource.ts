@@ -88,7 +88,7 @@ export function saveError(
 
 export const LIVE_SUGGESTIONS = ["Co kdyby se změna stala o měsíc později?", "Co kdyby byl dopad poloviční?"];
 
-/** v1 (A1–A4); causal-design steps are added to the list as they start (CASCADE_DESIGN=causal). */
+/** Draft steps A1–A4. */
 const DRAFT_KEYS: StepKey[] = ["01_company", "02_model", "03_influences", "04_story"];
 const PREVIEW_TABLES = 6;
 const PREVIEW_ROWS = 8;

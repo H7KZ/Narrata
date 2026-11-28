@@ -3,11 +3,11 @@
  * Change freely; keep `Ports["cascade"]` in ../ports.ts and tests/support/fakePorts.ts in sync.
  */
 import { basename, dirname } from "node:path";
-import { runCascade, storyGate, whatIf, type CascadeDesign } from "@s2d/cascade";
+import { runCascade, storyGate, whatIf } from "@s2d/cascade";
 import { createLlm, type Llm } from "@s2d/llm";
 import type { Ports } from "../ports";
 
-export function cascadePort(design: CascadeDesign = "v1"): Ports["cascade"] {
+export function cascadePort(): Ports["cascade"] {
   let llm: Llm | undefined;
   // lazy: constructing the app (tests, server start) must not read LLM env or touch the cache
   const getLlm = () => (llm ??= createLlm());
@@ -25,7 +25,6 @@ export function cascadePort(design: CascadeDesign = "v1"): Ports["cascade"] {
         verify: storyGate,
         // hypotheses switched off in the story editor do not gate A5
         ...(expectations && { keepExpectations: expectations }),
-        design,
       });
     },
     whatIf: (question, base, { onEvent, signal }) => whatIf(getLlm(), question, base, { onEvent, signal }),

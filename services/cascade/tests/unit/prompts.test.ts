@@ -60,10 +60,9 @@ describe("syntax the story depends on", () => {
     expect(A5_DETAIL).toContain("both days included");
   });
 
-  it("v1 A5 and causal 4b share the calibration rules from the live runs", async () => {
+  it("A5 carries the calibration rules from the live runs", async () => {
     const { CALIBRATION } = await import("../../src/prompts/index");
-    const { PROCESSES } = await import("../../src/prompts/causal");
-    for (const p of [A5_DETAIL, PROCESSES]) expect(p).toContain(CALIBRATION);
+    expect(A5_DETAIL).toContain(CALIBRATION);
     expect(CALIBRATION).toMatch(/topUp/);
   });
 

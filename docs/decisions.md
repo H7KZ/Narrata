@@ -12,6 +12,24 @@ Template:
 - **Affects:** <workspaces / files>
 ```
 
+## 2026-11-28 — Productization: Story2Data becomes Narrata (supersedes hackathon scope)
+
+- **Decision:**
+  - **Brand:** product name **Narrata**, tagline "příběh → data · FIS VŠE". Labelled "Studentský projekt · FIS VŠE", FIS/VŠE-inspired palette, no official logo until a partnership exists. Repo renamed `H7KZ/Hackathon` → `H7KZ/Narrata`.
+  - **Auth = BYOK, no accounts in v1.** User picks provider + model and pastes a key in the browser (sessionStorage; opt-in localStorage). Sent per request in headers, never stored or logged server-side. Providers: Anthropic, OpenAI, Google, Groq, Mistral, OpenRouter, custom OpenAI-compatible base URL (SSRF-guarded: private/internal addresses rejected). Production has **no house key**; the gallery/demo runs offline from the seeded cache. Accounts (magic link) and VŠE SSO later.
+  - **Modules:** Generátor, Galerie, Výuka (lecturer assignment: dataset + student brief + hidden solution + rubric; capability links: hashed manage token + student link), Export/BI (CSV, Parquet, XLSX, DuckDB, SQL dump, data dictionary, ER), public REST API with OpenAPI docs (BYOK headers, rate limited).
+  - **i18n:** cs (default) + en via next-intl; generated-data locale per dataset.
+  - **Storage:** Postgres 17 (Docker) is the only system of record: metadata (sessions, events, jobs, artifacts JSONB, assignments, gallery, LLM cache with 30-day TTL) + generated datasets in per-dataset schemas `ds_<id>`. DuckDB stays only as an in-memory compute engine (evidence, exports, LLM-SQL sandbox); no `.duckdb` files on the server.
+  - **Jobs:** pg-boss queue on Postgres; separate `worker` container; stateless `api` (2 replicas); SSE via LISTEN/NOTIFY.
+  - **Limits:** ≤ 2M rows, ≤ 40 tables, ≤ 3-year period, story ≤ 4k chars, SQL 5 s / 512 MB, 2 concurrent jobs per IP, rate limits; datasets expire after 30 days unless pinned (gallery) or attached to an assignment.
+  - **A2UI:** the server emits zod-validated A2UI surfaces (`packages/schema`); a dashboard agent writes chart specs bound to sandbox SQL (LLM writes config, numbers come from data). Frontend is a pure renderer over the Narrata catalog. Provenance badges, "show table" on every chart, number-check of LLM prose.
+  - **Frontend stack:** Next 16 + Tailwind 4 + shadcn/ui (Radix), TanStack Table + Virtual, Apache ECharts (replaces recharts), React Flow (ER + causal graph). Pages: Landing, Generátor, Moje datasety, Galerie, Výuka, API, Nastavení.
+  - **Deploy:** same pattern as Ohlidame/Kreditozrouti: GHCR images, pinned H7KZ/Toolkit, `_build`/`_deploy`/deploy/host-sync/rollback/registry-cleanup/backup-verify/dependabot, pick-runner fallback, Infrastructure Traefik on `public-network`. Prod `narrata.jankominek.com`, dev `narrata-dev.jankominek.com`. Dev auto-deploys from `main`, prod by promote. No own monitoring stack in v1. Secrets set by the owner via a setup wizard.
+  - **Cleanup:** remove `/lab*`, `/design`, placeholder pages, legacy cascade path not used by default, `public/demo` bundles (move to gallery seed), hackathon naming; production AGENTS.md.
+  - **LLM recordings:** no paid API calls by agents. New cache entries (gallery, demo, evals) are authored by the coding agent itself through a manual "record" provider (pending request files answered by hand), never through the owner's API key.
+- **Why:** turn the hackathon prototype into a deployable product usable by lecturers, students, analysts and businesses, under the FIS VŠE umbrella.
+- **Who:** owner + agent (grill session 2026-11-28).
+- **Affects:** whole repo.
 
 ## 2026-11-28 — Run-6 follow-up: group story points, resumable A1–A4, kept hypotheses gate A5
 

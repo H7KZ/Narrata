@@ -18,7 +18,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createLlm, findRepoRoot, LlmCacheMiss } from "@s2d/llm";
 import { compileScenario } from "@s2d/noiser";
-import { runCascade, type CascadeDesign } from "../../src/cascade";
+import { runCascade } from "../../src/cascade";
 import { storyGate } from "../../src/gate";
 import { expectationGate } from "./gates";
 
@@ -31,15 +31,11 @@ const SUPPLIER_DELAY = {
     "Síti prodejen klesají tržby. Poptávka ale neklesla: jeden dodavatel začal od března dodávat pozdě, což způsobilo výpadky zásob, neuskutečněné nákupy a více stížností.",
 };
 
-const CASES: { id: string; company: string; story: string; design: CascadeDesign }[] = [
-  { id: "supplier_delay", ...SUPPLIER_DELAY, design: "v1" },
-  // docs/cascade-design.md D1–D4; not recorded yet (EVAL_LIVE=1 records it)
-  { id: "supplier_delay_causal", ...SUPPLIER_DELAY, design: "causal" },
-];
+const CASES: { id: string; company: string; story: string }[] = [{ id: "supplier_delay", ...SUPPLIER_DELAY }];
 
 describe("cascade evals", () => {
   for (const c of CASES) {
-    it(`${c.id}: ${c.design} cascade produces valid artifacts, 05 compiles, expectations pass on the data`, async (ctx) => {
+    it(`${c.id}: cascade produces valid artifacts, 05 compiles, expectations pass on the data`, async (ctx) => {
       const llm = createLlm({ offline: !LIVE });
       const resultsDir = join(ROOT, "runs", "evals");
       const runsDir = mkdtempSync(join(tmpdir(), `s2d-eval-${c.id}-`));
@@ -51,8 +47,7 @@ describe("cascade evals", () => {
             llm,
             runsDir,
             runId: `${c.id}-${LIVE ? "live" : "replay"}`,
-            design: c.design,
-            // as in the API and CLI: A5 (v1) / 4b (causal) get the story gate's failures back
+            // as in the API and CLI: A5 gets the story gate's failures back
             verify: storyGate,
           },
         );

@@ -27,8 +27,6 @@ const Env = z.object({
     .pipe(z.array(z.enum(SERVICES, { error: `must be a comma list of ${SERVICES.join(", ")} or "all"` }))),
   /** Delay per fake step in ms (UI testing: long enough to reload the page mid-run). */
   API_FAKE_DELAY_MS: z.coerce.number().int().min(0).default(400),
-  /** Cascade design (docs/cascade-design.md): "v1" A1–A5 (default, demo cache) or "causal" D1–D4. */
-  CASCADE_DESIGN: z.enum(["v1", "causal"]).default("v1"),
   /** Session state folder (default <repo>/runs). Two API processes must never share one: each marks the other's busy sessions interrupted on startup. */
   RUNS_DIR: z.string().optional(),
 });
@@ -39,7 +37,6 @@ export interface ApiConfig {
   fake: FakeService[];
   /** ms per fake step (API_FAKE_DELAY_MS) */
   fakeDelayMs: number;
-  cascadeDesign: "v1" | "causal";
   corsOrigin: string[];
   root: string;
   scenariosDir: string;
@@ -55,7 +52,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, root = findRepo
     port: parsed.data.API_PORT,
     fake: parsed.data.API_FAKE,
     fakeDelayMs: parsed.data.API_FAKE_DELAY_MS,
-    cascadeDesign: parsed.data.CASCADE_DESIGN,
     corsOrigin: parsed.data.CORS_ORIGIN,
     root,
     scenariosDir: join(root, "scenarios"),

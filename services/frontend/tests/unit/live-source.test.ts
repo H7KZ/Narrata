@@ -93,26 +93,6 @@ describe("live source", () => {
     stop();
   });
 
-  it("the draft card takes steps of the causal design as they start and drops unused ones", async () => {
-    const { es, events, stop } = start({ status: "awaiting_refinement", datasets: [] });
-    es.push({ type: "status", status: "drafting" }, 1);
-    for (const step of ["01_company", "02_model", "03a_causal_map", "03b_processes", "04_story"] as const) {
-      es.push({ type: "cascade", event: { type: "step.started", step } }, 2);
-      es.push({ type: "cascade", event: { type: "step.done", step, cached: false } }, 3);
-    }
-    es.push({ type: "status", status: "awaiting_refinement" }, 4);
-    await vi.waitFor(() => {
-      expect(steps(events, "progress-1").map((s) => s.id)).toEqual([
-        "01_company",
-        "02_model",
-        "03a_causal_map",
-        "03b_processes",
-        "04_story",
-      ]);
-    });
-    stop();
-  });
-
   it("cancel sends the cancel command; an error event becomes a readable message", async () => {
     const { source, es, events, requests, stop } = start();
     source.cancel?.();

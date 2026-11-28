@@ -8,7 +8,7 @@ import type { ArtifactName } from "@s2d/schema/artifacts";
 import type { Scenario } from "@s2d/schema/scenario";
 import type { Ports } from "../ports";
 
-/** The v1 cascade (CascadeOptions.design "v1"); the fake does not model the causal path. */
+/** Fake of the A1–A5 cascade. */
 const ORDER: readonly ArtifactName[] = ["01_company", "02_model", "03_influences", "04_story", "05_scenario"];
 const DAY_MS = 86_400_000;
 
