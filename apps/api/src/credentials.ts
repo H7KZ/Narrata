@@ -48,6 +48,11 @@ export function credentialsFromHeaders(
   if (!model) return { ok: false, message: "Chybí model (hlavička x-llm-model)." };
   if (!/^[\w./:@-]{1,200}$/.test(model)) return { ok: false, message: "Neplatný název modelu." };
   const baseURL = header(HEADERS.baseUrl)?.trim() || undefined;
+  if (baseURL && p.data !== "openai-compatible")
+    return {
+      ok: false,
+      message: "Vlastní adresu serveru lze zadat jen u OpenAI-kompatibilního poskytovatele.",
+    };
   if (baseURL) {
     const problem = checkBaseUrl(baseURL);
     if (problem) return { ok: false, message: problem };
