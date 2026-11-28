@@ -19,4 +19,4 @@ Living versions:
 
 Protocol research (primary sources): [`docs/research/a2ui.md`](../research/a2ui.md).
 
-Tokens live in code, not here: `services/frontend/app/globals.css` (`@theme`). Docs quote them; if they disagree, code wins and the doc gets fixed.
+Tokens live in code, not here: `apps/web/app/globals.css` (`@theme`). Docs quote them; if they disagree, code wins and the doc gets fixed.

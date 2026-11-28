@@ -19,7 +19,7 @@ export interface ObjectRequest<T> {
   model?: string;
 }
 
-/** Raw provider call. Swap for a fake in tests (see @s2d/test-utils fakeGenerate). */
+/** Raw provider call. Swap for a fake in tests (see @narrata/test-utils fakeGenerate). */
 export type Generate = (req: {
   schemaName: string;
   schema: z.ZodType;

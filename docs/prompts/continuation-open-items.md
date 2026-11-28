@@ -29,7 +29,7 @@ You continue the integration work on **Story2Data (JOJO)**. Everything is wired 
 - **Cache keys:** changing a prompt, a schema or a feedback message changes the cache key of that
   step and every later step. After each such change: `pnpm evals` offline (command in
   `docs/handoffs/cascade.md`) must stay green, and the offline demo must still replay
-  (`. scripts/live-env.sh; cd services/frontend; E2E_REAL=1 LLM_OFFLINE=1 npx playwright test real`).
+  (`. scripts/live-env.sh; cd apps/web; E2E_REAL=1 LLM_OFFLINE=1 npx playwright test real`).
   If they break, re-record (live) and commit only the cache files the replay reads.
 - Ask before pushing, opening a PR or touching `main`.
 
@@ -78,7 +78,7 @@ existing scoring tests still pass, and the honest-scoring rules in `docs/runs/20
 
 **Evidence:** `CASCADE_DESIGN=causal`, supplier_delay prompt. The direction is right after the
 branch-sign fix, but `sp_late_persist_sale` measures −8.2 % / −8.6 % against `MIN_CHANGE` −10 %.
-Both 4b repair rounds fail (`services/cascade/src/causal/hypotheses.ts`, `cascade.ts` causal 05 → 4b loop).
+Both 4b repair rounds fail (`packages/agents/src/causal/hypotheses.ts`, `cascade.ts` causal 05 → 4b loop).
 
 **Ideas to weigh:**
 - Derive the expected effect size from the path strength (product of p) instead of a flat 10 %.
@@ -116,15 +116,15 @@ LLM_OFFLINE=1`, `E2E_COMPANY` / `E2E_STORY` set to the example) through data, de
 suggested what-if. Re-record what is missing (live, pinned model), commit the cache files, and list in
 `scripts/demo.mjs` which examples replay.
 
-### 6. Move the session contract to `@s2d/schema/api`
+### 6. Move the session contract to `@narrata/schema/api`
 
-**Evidence:** `services/api/src/contract.draft.ts` still holds `SessionState`, `SessionCommand`,
+**Evidence:** `apps/api/src/contract.draft.ts` still holds `SessionState`, `SessionCommand`,
 `SessionEvent`, `DatasetEvidence`, `DetectiveResult`, `GenerationSettings` (and `CascadeEvent`,
 which belongs in `/artifacts`). The plan in `docs/api-orchestrator.md` is to move them unchanged and
-delete the draft. The frontend imports them type-only from `@s2d/api`.
+delete the draft. The frontend imports them type-only from `@narrata/api`.
 
 **Done when:** the types live in `packages/schema/src/api.ts` (`CascadeEvent` in `artifacts.ts`),
-the draft file is deleted, every import is updated, the frontend imports from `@s2d/schema/api`,
+the draft file is deleted, every import is updated, the frontend imports from `@narrata/schema/api`,
 boundaries pass (`pnpm deps:check`, eslint), and `docs/decisions.md` has an entry. Shared hotspot:
 keep it one small commit.
 

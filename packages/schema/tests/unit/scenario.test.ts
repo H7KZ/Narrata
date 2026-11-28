@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Cond, FieldGen, Path, Scenario } from "../../src/scenario";
-import { loadScenarioFixture } from "@s2d/test-utils";
+import { loadScenarioFixture } from "@narrata/test-utils";
 
 describe("Scenario contract", () => {
   it("accepts the reference scenario supplier_delay", () => {

@@ -1,4 +1,4 @@
-# Handoff: frontend (`services/frontend`: Next.js + React)
+# Handoff: frontend (`apps/web`: Next.js + React)
 
 Shared rules and the API overview: [README.md](README.md). Pages: SPEC §3.G. UI text in Czech.
 
@@ -34,7 +34,7 @@ Or put `API_FAKE=all` in `.env`. The API then serves fake services (400 ms per s
 ## Connection (D9): commands over `hc`, events over SSE
 
 ```ts
-// lib/api.ts (already exists): typed client, type-only import from @s2d/api
+// lib/api.ts (already exists): typed client, type-only import from @narrata/api
 await api.sessions.$post({ json: { story, company } });                                  // 201 { sessionId } | 400 { errors }
 await api.sessions[":id"].commands.$post({ param: { id }, json: { type: "approve" } });   // 202 | 409 busy | 422 { errors }
 await api.sessions[":id"].artifacts[":name"].$get({ param: { id, name: "04_story" } });   // the timeline
@@ -45,7 +45,7 @@ const es = new EventSource(`${API_URL}/sessions/${id}/events`);  // reconnects i
 es.onmessage = (m) => dispatch(JSON.parse(m.data) as SessionEvent); // unnamed events → onmessage gets everything
 ```
 
-- **Types:** `import type { SessionEvent, SessionState, SessionCommand, DatasetEvidence, … } from "@s2d/api"`. A runtime zod `SessionEvent.parse` only becomes available once the contract moves to `@s2d/schema/api` (waiting on the schema owner). Until then, use a cast.
+- **Types:** `import type { SessionEvent, SessionState, SessionCommand, DatasetEvidence, … } from "@narrata/api"`. A runtime zod `SessionEvent.parse` only becomes available once the contract moves to `@narrata/schema/api` (waiting on the schema owner). Until then, use a cast.
 - **Talk to `:4000` directly.** Not through a Next rewrite: rewrites time out after 30 s and may buffer SSE. CORS for `:3000` is already set up.
 - **Keep the state in a pure reducer** `sessionReducer(state, event)`, so it can be unit tested without a browser.
 
@@ -74,10 +74,10 @@ es.onmessage = (m) => dispatch(JSON.parse(m.data) as SessionEvent); // unnamed e
 
 ## You may edit the API
 
-Missing a route or a field? Add it (README rule): `services/api/src/routes/sessions.ts`, plus a test in `services/api/tests/integration/sessions.test.ts`, plus a line in `docs/api-orchestrator.md`.
+Missing a route or a field? Add it (README rule): `apps/api/src/routes/sessions.ts`, plus a test in `apps/api/tests/integration/sessions.test.ts`, plus a line in `docs/api-orchestrator.md`.
 
 ## Done = these pass
 
 - Unit test of `sessionReducer` (vitest, no browser).
 - Playwright smoke (`pnpm test:e2e`) against `API_FAKE=all`: story → timeline → Odeslat → proof chart → "Co kdyby" → comparison.
-- `pnpm verify:fast` green, and the dependency boundary holds: only `import type` from `@s2d/api`.
+- `pnpm verify:fast` green, and the dependency boundary holds: only `import type` from `@narrata/api`.

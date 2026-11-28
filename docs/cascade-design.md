@@ -2,8 +2,8 @@
 
 Rozpracovává SPEC §3.A. Stav (2026-11-27): kaskáda má **dvě varianty** za přepínačem `CascadeOptions.design`:
 
-- `"v1"` (výchozí, na ní stojí demo): A1 company → A2 model → A3 influences → A4 story → A5 detail. LLM píše křivky i expectations, kód je kontroluje (`services/cascade/src/checks.ts`).
-- `"causal"`: D1–D4 níže, postavené v `services/cascade/src/causal/`. Zapíná se `CASCADE_DESIGN=causal` (API), `pnpm cascade ... --design causal` (CLI). LLM cache pro ni zatím není nahraná.
+- `"v1"` (výchozí, na ní stojí demo): A1 company → A2 model → A3 influences → A4 story → A5 detail. LLM píše křivky i expectations, kód je kontroluje (`packages/agents/src/checks.ts`).
+- `"causal"`: D1–D4 níže, postavené v `packages/agents/src/causal/`. Zapíná se `CASCADE_DESIGN=causal` (API), `pnpm cascade ... --design causal` (CLI). LLM cache pro ni zatím není nahraná.
 
 Artefakty varianty `causal` (`runs/<runId>/`):
 
@@ -107,21 +107,21 @@ Mapování mapy na scénář:
 
 ### D5. Kaskáda smí spustit vložený story gate (nahrazuje „kaskáda nespouští noiser ani dataer")
 
-- Kaskáda končí složeným `scenario.json`. Sama noiser ani dataer nevolá, ale `CascadeOptions.verify` jí může vložit pomalou kontrolu. API (`services/api/src/adapters/cascade.ts`) i CLI (`pnpm cascade`) tam dávají `storyGate` (`services/cascade/src/gate.ts`, PR #14).
+- Kaskáda končí složeným `scenario.json`. Sama noiser ani dataer nevolá, ale `CascadeOptions.verify` jí může vložit pomalou kontrolu. API (`apps/api/src/adapters/cascade.ts`) i CLI (`pnpm cascade`) tam dávají `storyGate` (`packages/agents/src/gate.ts`, PR #14).
 - `storyGate`: noiser `generate` na seedu scénáře → `storeRun` do DuckDB (kontrola FK) → na sandboxu `runExpectations` a `baselineDrift` (objem tabulek před prvním segmentem křivky nesmí driftovat o víc než 35 %). Chyby jsou `{path, message}` jako chyby compileru.
 - Ostatní kontroly uvnitř kaskády jsou čistý kód: zod, `checks.ts`, v causal variantě kontroly mapy a pokrytí (4a/4b), stavba křivek z matice a odvození hypotéz.
 - Bez `verify` (unit testy, `runCascade` bez gate) se slabý efekt nebo chybné SQL ukáže až v evidence.
 
 ### D6. Složený scénář validuje `compileScenario`
 
-- Na konci kaskády se volá `compileScenario` z `@s2d/noiser` (čistá funkce: zod, reference, DAG, rozsah datumů a `checkStoryRefs`, tj. id entit ve `scope` křivek a ve story pointech, `services/noiser/src/compiler/story.ts`). Engine spouští jen `verify` (D5).
+- Na konci kaskády se volá `compileScenario` z `@narrata/engine` (čistá funkce: zod, reference, DAG, rozsah datumů a `checkStoryRefs`, tj. id entit ve `scope` křivek a ve story pointech, `packages/engine/src/compiler/story.ts`). Engine spouští jen `verify` (D5).
 - Generování datasetů a evidence po kaskádě řeší API: sessions (`routes/sessions.ts`, příkazy `approve`, `what_if`, `edit_scenario` v `orchestrator.ts`) a scénáře (`routes/scenarios.ts`).
 
 ### D7. Kaskáda se volá přes přístupové funkce
 
-- `services/cascade/src/access.ts`: `cascade()`, `getRun()`, `listRuns()`, `saveArtifact()`, `newRunId()`.
+- `packages/agents/src/access.ts`: `cascade()`, `getRun()`, `listRuns()`, `saveArtifact()`, `newRunId()`.
 - Stejný vzor jako noiser `generate()`: špatný vstup a chyba agenta vrací `{ ok: false, errors: {path, message}[] }`, nevyhazují výjimku. Neočekávané chyby (fs, bugy) se vyhodí a API z nich udělá 500.
-- `saveArtifact()` ověří ruční úpravu schématem z `ArtifactSchemas` (`@s2d/schema/artifacts`) a smaže pozdější artefakty v pořadí `ArtifactName` (SPEC §2 pravidlo 9).
+- `saveArtifact()` ověří ruční úpravu schématem z `ArtifactSchemas` (`@narrata/schema/artifacts`) a smaže pozdější artefakty v pořadí `ArtifactName` (SPEC §2 pravidlo 9).
 - API orchestrátor používá `runCascade` přímo přes port (`adapters/cascade.ts`), ne `cascade()`.
 
 ### D8. Smyčka oprav: compile, story checks a story gate (A5); whatIf bez gate
@@ -138,7 +138,7 @@ Mapování mapy na scénář:
 ## Otevřené otázky
 
 - **Živé evaly PROŠLY (2026-11-28):** `supplier_delay_causal` (00:19) i `supplier_delay` v1 (00:27) splnily seed 42, ≥ 4/5 seedů i story gate. Nahrávky (16 souborů v `.cache/llm/`) se přehrají offline za ~11 s: `LLM_OFFLINE=1 LLM_MODEL_01_COMPANY=anthropic:claude-haiku-5-5 LLM_MODEL_03_INFLUENCES=anthropic:claude-haiku-5-5 pnpm evals`. Kroky 01 a 03 byly nahrané na Haiku, ostatní na `anthropic:claude-sonnet-5-5`; klíč cache obsahuje model.
-- **Nahrání cache.** K 2026-11-27 nebylo v `.cache/llm/` nahraná žádná odpověď (ani pro v1), oba evaly se offline přeskočí. Varianta v1 zůstává výchozí a funguje, ale konvence jmen hran v promptu A3 mění klíč cache v1 od kroku 03 dál. Nahrávku v1 pořízenou před sloučením této změny je proto potřeba nahrát znovu; nahrávat až po sloučení. Prompty causal varianty: `services/cascade/src/prompts/causal.ts`.
+- **Nahrání cache.** K 2026-11-27 nebylo v `.cache/llm/` nahraná žádná odpověď (ani pro v1), oba evaly se offline přeskočí. Varianta v1 zůstává výchozí a funguje, ale konvence jmen hran v promptu A3 mění klíč cache v1 od kroku 03 dál. Nahrávku v1 pořízenou před sloučením této změny je proto potřeba nahrát znovu; nahrávat až po sloučení. Prompty causal varianty: `packages/agents/src/prompts/causal.ts`.
 - **Agent 6 per úsek.** Matici vrací jeden agent (`04a_overlay`), žádní subagenti per úsek. Hranice úseků = story pointy, které agent sám navrhne.
 - **Tvary křivek.** Kód staví jen `step`. Pozvolný náběh (ramp) by potřeboval pravidlo, kdy ho kód zvolí.
 - **Kompatibilita druhů uzlů a typů hran.** Kontroluje se jen „žádná hrana do páky", „páka a větvení mají výstup" a realizace podle typu hrany. Např. „mechanická hrana musí končit ve `state`" kód nehlídá.

@@ -1,6 +1,6 @@
-# Handoff: noiser (`services/noiser`: compiler + engine)
+# Handoff: noiser (`packages/engine`: compiler + engine)
 
-Shared rules and the API overview: [README.md](README.md). Contract: SPEC §3.B–C, §4. The TDD backlog is in `services/noiser/tests/unit/engine.test.ts` (`it.todo`).
+Shared rules and the API overview: [README.md](README.md). Contract: SPEC §3.B–C, §4. The TDD backlog is in `packages/engine/tests/unit/engine.test.ts` (`it.todo`).
 
 ## Goal
 
@@ -12,7 +12,7 @@ Shared rules and the API overview: [README.md](README.md). Contract: SPEC §3.B�
 run(scenario: Scenario, seed: number): RunResult     // synchronous, pure
 ```
 
-- The adapter [`services/api/src/adapters/noiser.ts`](../../services/api/src/adapters/noiser.ts) just calls `runScenario(scenario, { seed })`. If you need `scale`, or an async signature (a worker, for example), change the port per the README rule.
+- The adapter [`apps/api/src/adapters/noiser.ts`](../../apps/api/src/adapters/noiser.ts) just calls `runScenario(scenario, { seed })`. If you need `scale`, or an async signature (a worker, for example), change the port per the README rule.
 - The input has already passed `compileScenario` in the API: the orchestrator calls it before every `run`.
 - The output goes straight to `dataer.store(run, dbPath)` (`writeRun`).
 - The cascade (A5) calls it too, directly, with `scale: 0.2`.
@@ -26,8 +26,8 @@ run(scenario: Scenario, seed: number): RunResult     // synchronous, pure
 
 ## Done = these pass
 
-- `pnpm vitest run services/noiser` (unit + property + golden).
-- `pnpm vitest run services/api` green (it uses fake ports, so you can't break it as long as the port signature stays the same).
+- `pnpm vitest run packages/engine` (unit + property + golden).
+- `pnpm vitest run apps/api` green (it uses fake ports, so you can't break it as long as the port signature stays the same).
 - End to end through the API (below): `approve` ends in `ready` and `dataset.ready`.
 
 ## How to check

@@ -1,4 +1,4 @@
-# Handoff: agent cascade (`services/cascade`)
+# Handoff: agent cascade (`packages/agents`)
 
 Shared rules and the API overview: [README.md](README.md). Design and what is built: [`docs/cascade-design.md`](../cascade-design.md) (D1–D8). Contract: SPEC §3.A, AGENTS.md "Verification for LLM agents".
 
@@ -48,7 +48,7 @@ Changed by the run-4 follow-up (run 5, [report](../runs/2026-11-28-live-e2e-5.md
 - Causal: an unscoped lever whose story points name entity ids is scoped to them by code (`entityScope` in `causal/curves.ts`, field `self.<entity>_id`); if the records using the lever lack that field, the overlay check asks for a scope. Run 4's lever moved every supplier while the answer key named one.
 - A4 and the compiler reject `decay` to the baseline (`checkCurveShapes`): decay jumps to `to` and climbs back to the level before it. The compiler also rejects p > 1 and one curve as the p of several bernoulli fields in a record.
 - The v1 A5 gate is `seedRobust` too (≥ 4/5 of seeds 1..5).
-- `@s2d/llm` sends Anthropic the schema in the system prompt and reads JSON from text (no forced tool, no warning); cache keys unchanged.
+- `@narrata/llm` sends Anthropic the schema in the system prompt and reads JSON from text (no forced tool, no warning); cache keys unchanged.
 
 Open:
 
@@ -63,17 +63,17 @@ Open:
                          └─ every step and repair iteration ──► CascadeEvent ──► API SSE
 ```
 
-The cascade imports `@s2d/schema`, `@s2d/llm`, `@s2d/noiser` and `@s2d/dataer`. Every LLM call goes through `@s2d/llm` (disk cache, `LLM_OFFLINE=1`).
+The cascade imports `@narrata/schema`, `@narrata/llm`, `@narrata/engine` and `@narrata/analytics`. Every LLM call goes through `@narrata/llm` (disk cache, `LLM_OFFLINE=1`).
 
 ## How to plug in
 
 ```ts
-import { runCascade, storyGate, whatIf } from "@s2d/cascade";
+import { runCascade, storyGate, whatIf } from "@narrata/agents";
 
 await runCascade(
   { story, company },
   {
-    llm,                    // createLlm() from @s2d/llm
+    llm,                    // createLlm() from @narrata/llm
     runsDir, runId,         // artifacts go to runsDir/runId/NN_name.json
     until: "04_story",      // optional; must be a step of the design (DESIGN_STEPS)
     design: "v1",           // or "causal"
@@ -91,7 +91,7 @@ await runCascade(
 
 | Where | How |
 |---|---|
-| API | `CASCADE_DESIGN=v1\|causal` (`services/api/src/config.ts`), default `v1` |
+| API | `CASCADE_DESIGN=v1\|causal` (`apps/api/src/config.ts`), default `v1` |
 | CLI | `pnpm cascade "<story>" "<company>" --design causal` (or the same env) |
 | Code | `CascadeOptions.design` |
 
@@ -99,7 +99,7 @@ The API calls `run` with `until: "04_story"` (draft) and then `"05_scenario"` (a
 
 ## Artifacts
 
-| Name | v1 | causal | Schema (`@s2d/schema/artifacts`) |
+| Name | v1 | causal | Schema (`@narrata/schema/artifacts`) |
 |---|---|---|---|
 | `01_company` | A1 | A1 | `CompanySpec` |
 | `02_model` | A2 | A2 (skeleton for 4b) | `DataModel` |
@@ -113,7 +113,7 @@ The API calls `run` with `until: "04_story"` (draft) and then `"05_scenario"` (a
 
 `ArtifactSchemas` maps every name to its schema. `ArtifactName` order decides which later files a save invalidates.
 
-## Events (`CascadeEvent`, `services/cascade/src/events.ts`)
+## Events (`CascadeEvent`, `packages/agents/src/events.ts`)
 
 ```ts
 | { type: "step.started";  step }
@@ -142,4 +142,4 @@ The API calls `run` with `until: "04_story"` (draft) and then `"05_scenario"` (a
 
 1. A prompt change changes the cache key of that step and of every step whose prompt includes its output. Re-record with `EVAL_LIVE=1 pnpm evals` (paid; ask first, announce it), then commit only the cache files the offline replay reads.
 2. Contract changes start in `packages/schema` (owner's approval).
-3. Unit tests use `fakeGenerate` from `@s2d/test-utils`; `pnpm verify:fast` must be green.
+3. Unit tests use `fakeGenerate` from `@narrata/test-utils`; `pnpm verify:fast` must be green.

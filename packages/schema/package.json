@@ -1,5 +1,5 @@
 {
-  "name": "@s2d/schema",
+  "name": "@narrata/schema",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -11,7 +11,8 @@
     "./api": "./src/api.ts",
     "./evidence": "./src/evidence.ts",
     "./run": "./src/run.ts",
-    "./demo": "./src/demo.ts"
+    "./demo": "./src/demo.ts",
+    "./limits": "./src/limits.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
@@ -23,6 +24,6 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@s2d/test-utils": "workspace:*"
+    "@narrata/test-utils": "workspace:*"
   }
 }

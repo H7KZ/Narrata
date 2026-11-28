@@ -2,7 +2,7 @@
  * Demo cases (docs/demo-data.md). A case is written by hand in place of the LLM steps
  * (scenarios/demo/<id>.json + scenarios/<id>.json); `pnpm demo:record` runs it through the real
  * orchestrator, engine, DuckDB and evidence and stores the session as a bundle the UI replays offline
- * (services/frontend/public/demo/<id>.json). Additive contract: nothing the cascade sends to an LLM.
+ * (apps/web/public/demo/<id>.json). Additive contract: nothing the cascade sends to an LLM.
  */
 import { z } from "zod";
 import { CompanySpec, Influences } from "./artifacts";
@@ -80,6 +80,6 @@ export const DemoIndexEntry = DemoBundle.pick({
 });
 export type DemoIndexEntry = z.infer<typeof DemoIndexEntry>;
 
-/** services/frontend/public/demo/index.json: the picker's list. */
+/** apps/web/public/demo/index.json: the picker's list. */
 export const DemoIndex = z.object({ cases: z.array(DemoIndexEntry) });
 export type DemoIndex = z.infer<typeof DemoIndex>;

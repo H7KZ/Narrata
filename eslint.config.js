@@ -45,7 +45,7 @@ const enginePurity = {
           regex: "^(node:)?(fs|fs/promises|path|os|child_process|http|https|net|crypto)$",
           message: "Engine is pure: no I/O or Node APIs.",
         },
-        { regex: "^@s2d/(llm|dataer|cascade|api)", message: "Engine may import only @s2d/schema." },
+        { regex: "^@narrata/(llm|analytics|agents|api)", message: "Engine may import only @narrata/schema." },
         { regex: "^(ai|@ai-sdk/.*|@duckdb/.*)$", message: "Engine is pure: no LLM or DB." },
       ],
       paths: [
@@ -103,25 +103,25 @@ export default tseslint.config(
   },
   {
     // CLI and servers may log.
-    files: ["services/api/src/cli/**", "services/api/src/server.ts", "services/cascade/tests/evals/**"],
+    files: ["apps/api/src/cli/**", "apps/api/src/server.ts", "packages/agents/tests/evals/**"],
     rules: { "no-console": "off" },
   },
   {
-    files: ["services/noiser/src/engine/**/*.ts"],
+    files: ["packages/engine/src/engine/**/*.ts"],
     rules: enginePurity,
   },
   {
     // SPEC §2 rule 7+8: evidence & detective read only DuckDB, never the scenario.
-    files: ["services/dataer/src/evidence/**/*.ts", "services/dataer/src/detective/**/*.ts"],
+    files: ["packages/analytics/src/evidence/**/*.ts", "packages/analytics/src/detective/**/*.ts"],
     rules: {
       "no-restricted-imports": [
         "error",
         {
           patterns: [
             {
-              regex: "^@s2d/(schema$|schema/scenario|schema/artifacts|noiser|cascade)",
+              regex: "^@narrata/(schema$|schema/scenario|schema/artifacts|engine|agents)",
               message:
-                "Evidence/detective must not see the scenario. Import @s2d/schema/evidence|detective|run only.",
+                "Evidence/detective must not see the scenario. Import @narrata/schema/evidence|detective|run only.",
             },
           ],
         },
@@ -129,7 +129,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["services/frontend/**/*.{ts,tsx}"],
+    files: ["apps/web/**/*.{ts,tsx}"],
     languageOptions: { globals: { ...globals.browser } },
     plugins: { "react-hooks": reactHooks },
     rules: {
@@ -139,7 +139,7 @@ export default tseslint.config(
         {
           patterns: [
             {
-              regex: "^@s2d/(api|noiser|dataer|cascade|llm)",
+              regex: "^@narrata/(api|engine|analytics|agents|llm)",
               allowTypeImports: true,
               message: "Frontend talks to the backend only over REST (type imports allowed).",
             },

@@ -9,18 +9,18 @@ Pipeline: LLM agent cascade → `scenario.json` → deterministic engine → Duc
 
 ## Monorepo map (pnpm + Turborepo)
 
-One backend service. `services/api` imports the other services as **plain function calls** — no microservices.
+One backend service. `apps/api` imports the other services as **plain function calls** — no microservices.
 
 | Workspace             | What                                                                                                      | May import                          |
 | --------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------- |
 | `packages/schema`     | zod contract, **single source of truth** (`scenario`, `evidence`, `run`, `artifacts`, `detective`, `api`) | nothing internal                    |
 | `packages/llm`        | the only LLM entry point: AI SDK + disk cache + offline mode                                              | —                                   |
 | `packages/test-utils` | fixtures, temp dirs, `fakeGenerate` (tests only)                                                          | —                                   |
-| `services/noiser`     | compiler (`src/compiler`) + pure deterministic engine (`src/engine`), docs: `services/noiser/README.md`   | `schema`                            |
-| `services/dataer`     | DuckDB store, evidence, detective, compare                                                                | `schema`, `llm`                     |
-| `services/cascade`    | agents A1–A5 + orchestrator, evals                                                                        | `schema`, `llm`, `noiser`, `dataer` |
-| `services/api`        | Hono REST app + CLI (`src/cli`)                                                                           | everything                          |
-| `services/frontend`   | Next.js UI, talks to the API over REST (`lib/api.ts`, plain `fetch`)                                      | **type-only** from `api`            |
+| `packages/engine`     | compiler (`src/compiler`) + pure deterministic engine (`src/engine`), docs: `packages/engine/README.md`   | `schema`                            |
+| `packages/analytics`  | DuckDB store, evidence, detective, compare                                                                | `schema`, `llm`                     |
+| `packages/agents`     | agents A1–A5 + orchestrator, evals                                                                        | `schema`, `llm`, `noiser`, `dataer` |
+| `apps/api`            | Hono REST app + CLI (`src/cli`)                                                                           | everything                          |
+| `apps/web`            | Next.js UI, talks to the API over REST (`lib/api.ts`, plain `fetch`)                                      | **type-only** from `api`            |
 
 Boundaries are enforced by `eslint.config.js` and `.dependency-cruiser.cjs` — if they fire, fix the design, don't silence the rule.
 
@@ -29,7 +29,7 @@ Boundaries are enforced by `eslint.config.js` and `.dependency-cruiser.cjs` — 
 Four people work on this repo, humans and agents alike.
 
 - **Owners** (who reviews PRs in an area): see `.github/CODEOWNERS`. Changes to `packages/schema` are announced in the PR and approved by the owner before the compiler/engine change lands.
-- **One person, one workspace at a time** when possible. Shared files are conflict hotspots: `packages/schema/src/*`, `services/api/src/app.ts`, `pnpm-lock.yaml`, `scenarios/*.json`, `.cache/llm/`.
+- **One person, one workspace at a time** when possible. Shared files are conflict hotspots: `packages/schema/src/*`, `apps/api/src/app.ts`, `pnpm-lock.yaml`, `scenarios/*.json`, `.cache/llm/`.
 - **Trunk:** `origin/main`. Never push to `main` directly; every change goes through a PR, and the pre-commit hook plus `pnpm verify` must be green first.
 - **Branches:** one branch per feature (a larger unit of work, not per file or per commit), e.g. `feat/<area>-<name>`. Each person works on their own branch(es).
 - **Agents work in git worktrees**, one per branch, so parallel agents never share a checkout.
@@ -76,12 +76,12 @@ pnpm evidence <db> | pnpm detective <db> | pnpm compare <dbA> <dbB>
 ## Hard rules (never violate)
 
 1. **LLM never produces data rows or code.** Only scenario config / artifacts validated by zod.
-2. **Engine (`services/noiser/src/engine/`) is pure and deterministic.** No `Math.random`, `Date.now`, `new Date()` without explicit arguments, fs, network, or LLM imports (eslint-enforced). Randomness only via `rng.ts` streams derived from `hash(seed, processId)`.
+2. **Engine (`packages/engine/src/engine/`) is pure and deterministic.** No `Math.random`, `Date.now`, `new Date()` without explicit arguments, fs, network, or LLM imports (eslint-enforced). Randomness only via `rng.ts` streams derived from `hash(seed, processId)`.
 3. **Story only through curves on parameters.** Never write outcome metrics directly; they must emerge from the process chain.
 4. **Every derived record carries FKs to its source.** Referential integrity is tested after every run.
-5. **`dataer/src/evidence` and `dataer/src/detective` read only DuckDB.** Never import the scenario there (only `@s2d/schema/evidence|detective|run`, never the `@s2d/schema` barrel). LLM-written SQL (expectations, detective) runs ONLY on a sandbox DB: `exportSandbox()` + `openSandbox()` (main tables only, read-only, no external access, config locked). SQL keyword filters are not a security boundary.
+5. **`dataer/src/evidence` and `dataer/src/detective` read only DuckDB.** Never import the scenario there (only `@narrata/schema/evidence|detective|run`, never the `@narrata/schema` barrel). LLM-written SQL (expectations, detective) runs ONLY on a sandbox DB: `exportSandbox()` + `openSandbox()` (main tables only, read-only, no external access, config locked). SQL keyword filters are not a security boundary.
 6. **`packages/schema` is the single source of truth.** Change the contract there first, then compiler, then engine. Never define parallel types elsewhere; use `z.infer`.
-7. **All LLM calls go through `@s2d/llm`** (disk cache keyed by model+instructions+prompt+schema). Demo must run offline from cache (`LLM_OFFLINE=1`).
+7. **All LLM calls go through `@narrata/llm`** (disk cache keyed by model+instructions+prompt+schema). Demo must run offline from cache (`LLM_OFFLINE=1`).
 8. **Never commit** `.env`, `out/`. Do commit `.cache/llm/` entries used for the demo.
 9. **Engine faker:** never the global `faker`; use `new Faker({ locale })` seeded from the process RNG stream (eslint-enforced).
 
@@ -94,12 +94,12 @@ pnpm evidence <db> | pnpm detective <db> | pnpm compare <dbA> <dbB>
 - Dates are ISO `YYYY-MM-DD` in the contract; the engine works with integer day indices (`engine/days.ts`). Curve segments: `start` inclusive, `end` exclusive.
 - Process ids and table names are snake_case (`Ident`); record ids are `<process_id>-000001`, entity ids `<idPrefix>-001`.
 - Several processes may write the same table (same visibility); `writeRun` concatenates them, missing columns become NULL.
-- Keep files small; one process type per file in `services/noiser/src/engine/processes/`.
+- Keep files small; one process type per file in `packages/engine/src/engine/processes/`.
 - No new dependencies without a clear reason.
 
 ## TDD workflow
 
-1. Pick the next `it.todo` (engine backlog: `services/noiser/tests/unit/engine.test.ts`, golden: `tests/golden/`).
+1. Pick the next `it.todo` (engine backlog: `packages/engine/tests/unit/engine.test.ts`, golden: `tests/golden/`).
 2. Turn it into a failing test → minimal code → green → refactor. Keep `pnpm test:watch` running.
 3. Test folders per workspace:
    - `tests/unit/` — pure, no I/O, fast (part of `verify:fast` and the agent hook)
@@ -107,8 +107,8 @@ pnpm evidence <db> | pnpm detective <db> | pnpm compare <dbA> <dbB>
    - `tests/property/` — fast-check invariants (determinism, isolation, integrity)
    - `tests/golden/` — pinned table hashes for reference scenarios
    - `tests/evals/` — LLM agent evals (cascade only, `pnpm evals`)
-   - `services/frontend/tests/e2e/` — Playwright smoke
-4. Never use the network in unit tests: inject `fakeGenerate` from `@s2d/test-utils` into `createLlm`.
+   - `apps/web/tests/e2e/` — Playwright smoke
+4. Never use the network in unit tests: inject `fakeGenerate` from `@narrata/test-utils` into `createLlm`.
 
 ## Definition of done (for coding agents)
 
@@ -120,24 +120,24 @@ pnpm evidence <db> | pnpm detective <db> | pnpm compare <dbA> <dbB>
 
 ## Verification for LLM agents (cascade)
 
-Gates per eval case (`services/cascade/tests/evals/`):
+Gates per eval case (`packages/agents/tests/evals/`):
 
-1. every artifact 01–05 validates (zod, enforced by `@s2d/llm`),
+1. every artifact 01–05 validates (zod, enforced by `@narrata/llm`),
 2. `05_scenario.json` compiles,
 3. expectations pass at `--seed 42` and ≥ 4/5 seeds of 1..5,
 4. detective recall ≥ 0.6 vs `truth.story_points`.
 
 ## How to add things
 
-**New FieldGen / Cond / process type:** add to the zod union in `packages/schema/src/scenario.ts` → handle in `services/noiser/src/compiler/validate.ts` (reference checks) → implement in `services/noiser/src/engine/` → unit test with a fixed seed.
+**New FieldGen / Cond / process type:** add to the zod union in `packages/schema/src/scenario.ts` → handle in `packages/engine/src/compiler/validate.ts` (reference checks) → implement in `packages/engine/src/engine/` → unit test with a fixed seed.
 
 **New scenario:** add `scenarios/<id>.json`; it must compile, pass `pnpm gen` and all its `expectations`. Add it to the golden tests.
 
-**New agent step:** artifact schema in `packages/schema/src/artifacts.ts`, function in `services/cascade/src/steps.ts` (or `aN_*.ts`) returning the parsed object, register in `cascade.ts` (writes `runs/<runId>/NN_name.json`), unit test with `fakeGenerate`.
+**New agent step:** artifact schema in `packages/schema/src/artifacts.ts`, function in `packages/agents/src/steps.ts` (or `aN_*.ts`) returning the parsed object, register in `cascade.ts` (writes `runs/<runId>/NN_name.json`), unit test with `fakeGenerate`.
 
-**New demo case (UI `?demo`):** `scenarios/<id>.json` + `scenarios/demo/<id>.json`, then `pnpm demo:record <id>`, golden hashes, commit `services/frontend/public/demo/` with it. Details: `docs/demo-data.md`.
+**New demo case (UI `?demo`):** `scenarios/<id>.json` + `scenarios/demo/<id>.json`, then `pnpm demo:record <id>`, golden hashes, commit `apps/web/public/demo/` with it. Details: `docs/demo-data.md`.
 
-**New API route:** `services/api/src/routes/<name>.ts` returning a chained `Hono` (keeps the client typed), mount in `app.ts`, integration test with `testClient`.
+**New API route:** `apps/api/src/routes/<name>.ts` returning a chained `Hono` (keeps the client typed), mount in `app.ts`, integration test with `testClient`.
 
 ## Required tests
 
@@ -150,7 +150,7 @@ Gates per eval case (`services/cascade/tests/evals/`):
 
 Short list of mistakes that already happened or are easy to make. Full list: `docs/gotchas.md`. Add an entry there when something bites twice.
 
-- Importing the `@s2d/schema` barrel from `dataer/src/evidence` or `dataer/src/detective` breaks the isolation rule; import the subpath instead.
+- Importing the `@narrata/schema` barrel from `dataer/src/evidence` or `dataer/src/detective` breaks the isolation rule; import the subpath instead.
 - `pnpm test:watch` runs all workspaces; for a single file use `pnpm vitest run <path>`.
 - The Stop hook runs `pnpm verify:fast` after code changes; a red run blocks the agent from finishing.
 

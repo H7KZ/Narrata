@@ -1,6 +1,6 @@
-# Handoff: noiser (`services/noiser`: compiler + engine)
+# Handoff: noiser (`packages/engine`: compiler + engine)
 
-Shared rules and the API overview: [README.md](README.md). Package docs (engine semantics, layout, tests): [`services/noiser/README.md`](../../services/noiser/README.md). Contract: SPEC §3.B–C, §4.
+Shared rules and the API overview: [README.md](README.md). Package docs (engine semantics, layout, tests): [`packages/engine/README.md`](../../packages/engine/README.md). Contract: SPEC §3.B–C, §4.
 
 ## Status
 
@@ -18,26 +18,26 @@ Open:
 cascade ──scenario──► compileScenario ──► runScenario ──RunResult──► dataer.storeRun ──► DuckDB ──► evidence / compare / detective
 ```
 
-Noiser imports only `@s2d/schema`. It never touches DuckDB, the file system, the network or an LLM. The hand-off in is `Scenario` (`@s2d/schema/scenario`), the hand-off out is `RunResult` (`@s2d/schema/run`).
+Noiser imports only `@narrata/schema`. It never touches DuckDB, the file system, the network or an LLM. The hand-off in is `Scenario` (`@narrata/schema/scenario`), the hand-off out is `RunResult` (`@narrata/schema/run`).
 
 ## How to plug in
 
-Add `"@s2d/noiser": "workspace:*"` to your `package.json`. Only `api` and `cascade` may import it (`dataer` may not, the frontend goes over REST).
+Add `"@narrata/engine": "workspace:*"` to your `package.json`. Only `api` and `cascade` may import it (`dataer` may not, the frontend goes over REST).
 
 You have **untrusted JSON** (LLM output, a file, a request body): use `generate`. It compiles, runs, and returns errors instead of throwing for bad input.
 
 ```ts
-import { generate } from "@s2d/noiser";
+import { generate } from "@narrata/engine";
 
 const result = generate(raw, { seed: 42 });
 if (!result.ok) return result.errors; // CompileError[]: { path, message }
-await storeRun(dbPath, result.run); // from @s2d/dataer
+await storeRun(dbPath, result.run); // from @narrata/analytics
 ```
 
 You already have a **compiled** scenario: use `runScenario`. It does not validate, and throws `EngineError` (`{ path, message }`) on a runtime problem.
 
 ```ts
-import { compileScenario, runScenario } from "@s2d/noiser";
+import { compileScenario, runScenario } from "@narrata/engine";
 
 const compiled = compileScenario(raw);
 if (!compiled.ok) return compiled.errors;
@@ -75,7 +75,7 @@ Ports["noiser"] = { run(scenario: Scenario, seed: number): Promise<RunResult> } 
 - `what_if` / `edit_scenario`: the new dataset reuses the **parent's** seed, so the comparison shows only the effect of the change.
 - The API passes no `scale`, so `meta.scale ?? 1` applies.
 - The result goes straight to `dataer.store`. The scenario is saved as `runs/<sessionId>/datasets/dN/scenario.json`.
-- The run happens in a `worker_threads` worker (`runScenarioInWorker`, `services/noiser/src/worker/`): one lazily started, unref'd worker that registers the tsx hook and runs `generate` from source. Same tables as the in-process call (`tests/integration/worker.test.ts` checks the golden hashes). Measured on supplier_delay at scale 3 (90 820 rows): engine 1.3 s with at most 15 ms event-loop lag, `storeRun` 1.0 s with at most 69 ms. The story gate (`cascade/src/gate.ts`) uses `generateInWorker` too.
+- The run happens in a `worker_threads` worker (`runScenarioInWorker`, `packages/engine/src/worker/`): one lazily started, unref'd worker that registers the tsx hook and runs `generate` from source. Same tables as the in-process call (`tests/integration/worker.test.ts` checks the golden hashes). Measured on supplier_delay at scale 3 (90 820 rows): engine 1.3 s with at most 15 ms event-loop lag, `storeRun` 1.0 s with at most 69 ms. The story gate (`cascade/src/gate.ts`) uses `generateInWorker` too.
 - An `EngineError` during a job reaches the UI as an `error` event with `message` only (no `errors[]`, so the `path` is lost). The session returns to its last stable state.
 
 ## What downstream relies on
@@ -97,15 +97,15 @@ Several processes may write the same table; `writeRun` concatenates them.
 ## When you change the engine
 
 1. Contract changes start in `packages/schema` (owner's approval), then compiler, then engine.
-2. If output changes on purpose: bump `ENGINE_VERSION`, regenerate golden hashes (`UPDATE_GOLDEN=1 pnpm vitest run services/noiser/tests/golden`) and say why in the commit.
-3. If FK columns change, update the list in `services/api/tests/integration/dataer.real.test.ts` too.
+2. If output changes on purpose: bump `ENGINE_VERSION`, regenerate golden hashes (`UPDATE_GOLDEN=1 pnpm vitest run packages/engine/tests/golden`) and say why in the commit.
+3. If FK columns change, update the list in `apps/api/tests/integration/dataer.real.test.ts` too.
 4. Changed data can invalidate the recorded LLM cache: the detective's prompts contain query results, and A5 retry prompts contain gate measurements. Check the offline demo; re-recording costs money, so ask first.
 5. New compiler errors must say what is wrong **and** what is valid: agent A5 reads them.
 
 ## How to check
 
 ```
-pnpm vitest run services/noiser services/api
+pnpm vitest run packages/engine apps/api
 pnpm gen scenarios/supplier_delay.json --seed 42      # writes out/supplier_delay_seed42.duckdb, prints expectations
 ```
 

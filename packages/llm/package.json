@@ -1,5 +1,5 @@
 {
-  "name": "@s2d/llm",
+  "name": "@narrata/llm",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -19,6 +19,6 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@s2d/test-utils": "workspace:*"
+    "@narrata/test-utils": "workspace:*"
   }
 }

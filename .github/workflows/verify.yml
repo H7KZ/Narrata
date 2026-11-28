@@ -1,0 +1,25 @@
+# ==============================================================================
+# Workflow: Verify
+# Description: Runs the reusable verification on pull requests and on manual
+#              dispatch. Pushes to main are verified by deploy.yml.
+# ==============================================================================
+
+name: Verify Code
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify
+    uses: ./.github/workflows/_verify.yml
+    secrets: inherit

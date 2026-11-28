@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { makeTempDir } from "@s2d/test-utils";
+import { makeTempDir } from "@narrata/test-utils";
 import { DiskCache } from "../../src/cache";
 
 describe("DiskCache trace (which recordings a replay reads)", () => {

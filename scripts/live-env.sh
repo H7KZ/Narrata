@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Source before starting the API for a live or offline-replay run: pins every LLM step to one model,
 # so per-step overrides elsewhere cannot change the cache keys (docs/runs/2026-11-28-live-e2e-3.md).
 #   . scripts/live-env.sh            # model = anthropic:claude-sonnet-5-5

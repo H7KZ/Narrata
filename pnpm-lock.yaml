@@ -155,38 +155,7 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@22.20.7)(jsdom@31.0.1)(vite@8.4.0(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
-  packages/llm:
-    dependencies:
-      '@ai-sdk/anthropic':
-        specifier: ^4.0.110
-        version: 4.0.110(zod@4.6.7)
-      '@ai-sdk/openai':
-        specifier: ^4.0.125
-        version: 4.0.125(zod@4.6.7)
-      ai:
-        specifier: ^7.0.183
-        version: 7.0.183(zod@4.6.7)
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
-    devDependencies:
-      '@s2d/test-utils':
-        specifier: workspace:*
-        version: link:../test-utils
-
-  packages/schema:
-    dependencies:
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
-    devDependencies:
-      '@s2d/test-utils':
-        specifier: workspace:*
-        version: link:../test-utils
-
-  packages/test-utils: {}
-
-  services/api:
+  apps/api:
     dependencies:
       '@hono/node-server':
         specifier: ^2.1.11
@@ -194,19 +163,19 @@ importers:
       '@hono/zod-validator':
         specifier: ^0.9.1
         version: 0.9.1(hono@4.13.23)(zod@4.6.7)
-      '@s2d/cascade':
+      '@narrata/agents':
         specifier: workspace:*
-        version: link:../cascade
-      '@s2d/dataer':
+        version: link:../../packages/agents
+      '@narrata/analytics':
         specifier: workspace:*
-        version: link:../dataer
-      '@s2d/llm':
+        version: link:../../packages/analytics
+      '@narrata/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
+      '@narrata/llm':
         specifier: workspace:*
         version: link:../../packages/llm
-      '@s2d/noiser':
-        specifier: workspace:*
-        version: link:../noiser
-      '@s2d/schema':
+      '@narrata/schema':
         specifier: workspace:*
         version: link:../../packages/schema
       hono:
@@ -216,52 +185,11 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@s2d/test-utils':
+      '@narrata/test-utils':
         specifier: workspace:*
         version: link:../../packages/test-utils
 
-  services/cascade:
-    dependencies:
-      '@s2d/dataer':
-        specifier: workspace:*
-        version: link:../dataer
-      '@s2d/llm':
-        specifier: workspace:*
-        version: link:../../packages/llm
-      '@s2d/noiser':
-        specifier: workspace:*
-        version: link:../noiser
-      '@s2d/schema':
-        specifier: workspace:*
-        version: link:../../packages/schema
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
-    devDependencies:
-      '@s2d/test-utils':
-        specifier: workspace:*
-        version: link:../../packages/test-utils
-
-  services/dataer:
-    dependencies:
-      '@duckdb/node-api':
-        specifier: 2.0.1-r.1
-        version: 2.0.1-r.1
-      '@s2d/llm':
-        specifier: workspace:*
-        version: link:../../packages/llm
-      '@s2d/schema':
-        specifier: workspace:*
-        version: link:../../packages/schema
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
-    devDependencies:
-      '@s2d/test-utils':
-        specifier: workspace:*
-        version: link:../../packages/test-utils
-
-  services/frontend:
+  apps/web:
     dependencies:
       '@tanstack/react-query':
         specifier: ^5.108.4
@@ -279,15 +207,15 @@ importers:
         specifier: ^3.11.2
         version: 3.11.2(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react-is@19.3.1)(react@19.3.1)(redux@5.0.1)
     devDependencies:
+      '@narrata/api':
+        specifier: workspace:*
+        version: link:../api
+      '@narrata/schema':
+        specifier: workspace:*
+        version: link:../../packages/schema
       '@playwright/test':
         specifier: ^1.65.1
         version: 1.65.1
-      '@s2d/api':
-        specifier: workspace:*
-        version: link:../api
-      '@s2d/schema':
-        specifier: workspace:*
-        version: link:../../packages/schema
       '@tailwindcss/postcss':
         specifier: ^4.3.5
         version: 4.3.5
@@ -319,21 +247,93 @@ importers:
         specifier: ^4.3.5
         version: 4.3.5
 
-  services/noiser:
+  packages/agents:
+    dependencies:
+      '@narrata/analytics':
+        specifier: workspace:*
+        version: link:../analytics
+      '@narrata/engine':
+        specifier: workspace:*
+        version: link:../engine
+      '@narrata/llm':
+        specifier: workspace:*
+        version: link:../llm
+      '@narrata/schema':
+        specifier: workspace:*
+        version: link:../schema
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@narrata/test-utils':
+        specifier: workspace:*
+        version: link:../test-utils
+
+  packages/analytics:
+    dependencies:
+      '@duckdb/node-api':
+        specifier: 2.0.1-r.1
+        version: 2.0.1-r.1
+      '@narrata/llm':
+        specifier: workspace:*
+        version: link:../llm
+      '@narrata/schema':
+        specifier: workspace:*
+        version: link:../schema
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@narrata/test-utils':
+        specifier: workspace:*
+        version: link:../test-utils
+
+  packages/engine:
     dependencies:
       '@faker-js/faker':
         specifier: ^10.6.0
         version: 10.6.0
-      '@s2d/schema':
+      '@narrata/schema':
         specifier: workspace:*
-        version: link:../../packages/schema
+        version: link:../schema
       tsx:
         specifier: ^4.23.15
         version: 4.23.15
     devDependencies:
-      '@s2d/test-utils':
+      '@narrata/test-utils':
         specifier: workspace:*
-        version: link:../../packages/test-utils
+        version: link:../test-utils
+
+  packages/llm:
+    dependencies:
+      '@ai-sdk/anthropic':
+        specifier: ^4.0.110
+        version: 4.0.110(zod@4.6.7)
+      '@ai-sdk/openai':
+        specifier: ^4.0.125
+        version: 4.0.125(zod@4.6.7)
+      ai:
+        specifier: ^7.0.183
+        version: 7.0.183(zod@4.6.7)
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@narrata/test-utils':
+        specifier: workspace:*
+        version: link:../test-utils
+
+  packages/schema:
+    dependencies:
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@narrata/test-utils':
+        specifier: workspace:*
+        version: link:../test-utils
+
+  packages/test-utils: {}
 
 packages:
 

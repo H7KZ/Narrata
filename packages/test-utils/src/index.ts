@@ -31,7 +31,7 @@ export interface FakeLlmCall {
 
 /**
  * Fake structured-output generator: returns queued responses in order and records calls.
- * Matches the `Generate` signature of @s2d/llm without importing it.
+ * Matches the `Generate` signature of @narrata/llm without importing it.
  */
 export function fakeGenerate(responses: unknown[]) {
   const calls: FakeLlmCall[] = [];

@@ -1,4 +1,4 @@
-/** Engine output — the hand-off from @s2d/noiser (pure) to @s2d/dataer (persistence). */
+/** Engine output — the hand-off from @narrata/engine (pure) to @narrata/analytics (persistence). */
 import { z } from "zod";
 import { Ident, StoryPoint } from "./scenario";
 

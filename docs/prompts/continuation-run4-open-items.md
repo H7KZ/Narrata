@@ -31,8 +31,8 @@ You continue the work on **Story2Data (JOJO)**. The integration and the run-3 fo
 - **Cache keys:** a prompt, schema or feedback-message change changes the cache key of that step and
   every later one. After each such change: `. scripts/live-env.sh; LLM_OFFLINE=1 pnpm evals` must stay
   green, and the three landing examples must still replay offline in the browser:
-  `cd services/frontend; E2E_REAL=1 LLM_OFFLINE=1 E2E_CASE=<id> E2E_COMPANY="…" E2E_STORY="…" npx playwright test real`
-  (texts in `services/frontend/lib/prompt.ts`). If they break, re-record live and commit only the
+  `cd apps/web; E2E_REAL=1 LLM_OFFLINE=1 E2E_CASE=<id> E2E_COMPANY="…" E2E_STORY="…" npx playwright test real`
+  (texts in `apps/web/lib/prompt.ts`). If they break, re-record live and commit only the
   cache files a replay reads: run the replays with `LLM_CACHE_TRACE=<file>` and add the untracked
   `.cache/llm/<key>.json` files listed there.
 - `EVAL_LIVE=1` needs the API key in the shell (vitest does not load the env file). The same prompts
@@ -96,7 +96,7 @@ first approve; the offline browser replay of "Příklad: Marketing" still works 
 
 ### 3. v1 checks only one seed
 
-**Evidence:** the v1 story gate (`services/cascade/src/gate.ts` `storyGate`) runs at the scenario
+**Evidence:** the v1 story gate (`packages/agents/src/gate.ts` `storyGate`) runs at the scenario
 seed (42). The causal design wraps it in `seedRobust` (≥ 4 of seeds 1..5); the eval gate
 (`tests/evals/gates.ts`) demands the same for both designs, and the v1 eval passes. Live runs are only
 checked at seed 42, so a v1 story could be luck (the causal sale effect was: −1..−5 % on seeds 1..5

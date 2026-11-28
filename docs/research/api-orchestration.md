@@ -11,10 +11,10 @@ Local AI SDK docs root (abbrev. `AIDOCS`): `node_modules/.pnpm/ai@7.0.183_zod@4.
 4. **Persist every event to `runs/<runId>/events.jsonl` with monotonically increasing `id`.** On reconnect read `Last-Event-ID`, replay lines after it, then tail live. Same file = crash resume + demo replay offline.
 5. **Run state on disk, in-memory only as a pub/sub fan-out.** Step artifacts already land in `runs/<runId>/NN_name.json` (SPEC.md:61); resume = skip steps whose artifact exists and validates.
 6. **Cancel: explicit `POST /runs/:id/cancel` → `AbortController` per run.** Do not tie run lifetime to SSE connection (closing a tab must not kill the cascade). Use `stream.onAbort` only to unsubscribe the listener.
-7. **Typed `hc` client cannot type SSE bodies** (`streamSSE` returns bare `Response`). Use `hc` for `POST /runs` + `GET /runs/:id` (JSON), plain `EventSource` for events, parse each `data` with a zod schema from `@s2d/schema`.
+7. **Typed `hc` client cannot type SSE bodies** (`streamSSE` returns bare `Response`). Use `hc` for `POST /runs` + `GET /runs/:id` (JSON), plain `EventSource` for events, parse each `data` with a zod schema from `@narrata/schema`.
 8. **AI SDK 7: keep the current `generateText + Output.object` cascade** (`packages/llm/src/client.ts`). Do not adopt `ToolLoopAgent` / `WorkflowAgent` for A1–A5; A5 repair loop = our own `for` loop over compiler errors (deterministic, cache-friendly).
 9. **Do NOT add `ai`/`@ai-sdk/react`/`useChat` to the frontend** unless a chat UI is actually needed; UI message stream protocol is SSE anyway and can be served from Hono later if wanted.
-10. **Caching stays at the `@s2d/llm` boundary** (key = model+instructions+prompt+schema). `wrapLanguageModel` cache middleware only becomes relevant if we ever run multi-step tool loops.
+10. **Caching stays at the `@narrata/llm` boundary** (key = model+instructions+prompt+schema). `wrapLanguageModel` cache middleware only becomes relevant if we ever run multi-step tool loops.
 11. **Conversational HITL: still SSE + POST, not WebSocket** (section 4). One `GET /sessions/:id/events` SSE stream (resumable via `Last-Event-ID`) + typed `hc` `POST /sessions/:id/commands` (`edit|approve|whatif`, zod union). Browser hits `:4000` directly (CORS already on). `@hono/node-ws` is deprecated; WS would also need the new `ws` dep, own reconnect, and fights the CORS middleware.
 
 ---
@@ -105,7 +105,7 @@ Revisit A2UI only if a "the agent decides what dashboard to show" feature is wan
 
 - `streamSSE(c, cb, onError?) => Response` — `node_modules/.pnpm/hono@4.13.23/node_modules/hono/dist/types/helper/streaming/sse.d.ts:14`.
 - `stream.writeSSE({ data, event, id })`, `stream.aborted`, `stream.sleep(ms)`, `stream.onAbort(cb)` — https://hono.dev/docs/helpers/streaming.
-- Errors thrown inside the callback do **not** reach `app.onError` (stream already started); use the 3rd arg — https://hono.dev/docs/helpers/streaming. Our `app.onError` in `services/api/src/app.ts` won't cover SSE routes.
+- Errors thrown inside the callback do **not** reach `app.onError` (stream already started); use the 3rd arg — https://hono.dev/docs/helpers/streaming. Our `app.onError` in `apps/api/src/app.ts` won't cover SSE routes.
 
 ### Reconnect with Last-Event-ID
 
@@ -114,7 +114,7 @@ Revisit A2UI only if a "the agent decides what dashboard to show" feature is wan
 - Pattern:
 
 ```ts
-// services/api/src/routes/runs.ts (sketch)
+// apps/api/src/routes/runs.ts (sketch)
 app.get("/:id/events", (c) => streamSSE(c, async (s) => {
   const after = Number(c.req.header("Last-Event-ID") ?? -1);
   for (const ev of readEvents(runId)) if (ev.seq > after) await s.writeSSE({ id: String(ev.seq), event: ev.type, data: JSON.stringify(ev) });
@@ -128,21 +128,21 @@ app.get("/:id/events", (c) => streamSSE(c, async (s) => {
 
 - `stream.onAbort` fires on client disconnect — https://hono.dev/docs/helpers/streaming. `c.req.raw` is a standard `Request`; its `.signal` likewise reflects disconnect.
 - AI SDK pattern forwards request signal as `abortSignal` to cancel the model call — `AIDOCS/06-advanced/02-stopping-streams.mdx`. **But** AI SDK itself warns: with resumable streams, client aborts = disconnects and should not cancel generation; use a dedicated stop endpoint — `AIDOCS/04-ai-sdk-ui/03-chatbot-resume-streams.mdx`.
-- So: `const runs = new Map<string, AbortController>()`; `POST /runs/:id/cancel` → `abort()`; cascade checks `signal.aborted` between steps and passes `abortSignal` into `generateText` (needs a small `@s2d/llm` option; ask owner).
+- So: `const runs = new Map<string, AbortController>()`; `POST /runs/:id/cancel` → `abort()`; cascade checks `signal.aborted` between steps and passes `abortSignal` into `generateText` (needs a small `@narrata/llm` option; ask owner).
 
 ### Run state: memory vs runs/<runId>/
 
 - In-memory only = lost on crash/`tsx watch` reload (dev server restarts on every save!). Bad.
 - Disk (recommended): `runs/<runId>/status.json` (`queued|running|done|failed|cancelled`, current step), `events.jsonl` (append-only, `seq`), `NN_name.json` artifacts (already planned, SPEC.md:61).
-- Resume after crash: on boot, runs with `status=running` → mark `failed` (or re-run from first missing artifact; each step is cached by `@s2d/llm`, so re-running completed steps is free and offline-safe).
+- Resume after crash: on boot, runs with `status=running` → mark `failed` (or re-run from first missing artifact; each step is cached by `@narrata/llm`, so re-running completed steps is free and offline-safe).
 - In-memory `EventEmitter` only to push live events to open SSE listeners.
 - Comparable upstream approaches: AI SDK resumable streams need `resumable-stream` + Redis (`AIDOCS/04-ai-sdk-ui/03-chatbot-resume-streams.mdx`); `WorkflowAgent` needs the Workflow runtime (`AIDOCS/03-agents/07-workflow-agent.mdx`). Both too heavy; JSONL file gives the same property for one process.
 
 ### Typed hono client (hc) and SSE
 
 - `hc` infers types from `c.json(...)` responses (https://hono.dev/docs/guides/rpc); `streamSSE` returns plain `Response` (d.ts above) → no event typing.
-- Use: `api.runs.$post()` (typed) → `new EventSource(\`${API_URL}/runs/${id}/events\`)` → `RunEvent.parse(JSON.parse(e.data))` with `RunEvent` zod union in `@s2d/schema` (`run.ts`; schema change → ask owner).
-- CORS: `services/api/src/app.ts` already sets `cors({ origin })`; `EventSource` cross-origin works with that (no credentials).
+- Use: `api.runs.$post()` (typed) → `new EventSource(\`${API_URL}/runs/${id}/events\`)` → `RunEvent.parse(JSON.parse(e.data))` with `RunEvent` zod union in `@narrata/schema` (`run.ts`; schema change → ask owner).
+- CORS: `apps/api/src/app.ts` already sets `cors({ origin })`; `EventSource` cross-origin works with that (no credentials).
 
 ---
 
@@ -180,7 +180,7 @@ app.get("/:id/events", (c) => streamSSE(c, async (s) => {
 
 ### Structured output
 
-- `generateText({ output: Output.object({ schema }) })` → `result.output` (current `@s2d/llm`). Also `Output.array`, `Output.choice`, `Output.text` — `AIDOCS/03-ai-sdk-core/10-generating-structured-data.mdx`, `AIDOCS/04-ai-sdk-ui/08-object-generation.mdx`.
+- `generateText({ output: Output.object({ schema }) })` → `result.output` (current `@narrata/llm`). Also `Output.array`, `Output.choice`, `Output.text` — `AIDOCS/03-ai-sdk-core/10-generating-structured-data.mdx`, `AIDOCS/04-ai-sdk-ui/08-object-generation.mdx`.
 - Streaming partials: `streamText({ output: Output.object(...) }).partialOutputStream` (async iterable of partial objects); `elementStream` for `Output.array` (each element complete + validated) — `AIDOCS/03-ai-sdk-core/10-generating-structured-data.mdx`.
 - Client: `useObject({ api, schema })` from `@ai-sdk/react`; server returns `createTextStreamResponse({ stream: toTextStream({ stream: result.stream }) })` — `AIDOCS/04-ai-sdk-ui/08-object-generation.mdx`.
 - For us: partial streaming conflicts with the disk cache (cache stores final raw output). If we want "typing" effect in demo, replay cached output via `simulateReadableStream` — not worth it.
@@ -202,8 +202,8 @@ app.get("/:id/events", (c) => streamSSE(c, async (s) => {
 ### Disk caching (`AIDOCS/06-advanced/04-caching.mdx`, `AIDOCS/07-reference/01-ai-sdk-core/60-wrap-language-model.mdx`)
 
 - `wrapLanguageModel({ model, middleware })`; `LanguageModelV4Middleware` with `specificationVersion: 'v4'`, `wrapGenerate({ doGenerate, params, model })` and `wrapStream` (cache stream parts, replay with `simulateReadableStream`). Key should include `model.provider`, `model.modelId`, `params`. Rehydrate `response.timestamp` as `Date`.
-- Current `@s2d/llm` (`packages/llm/src/client.ts`, `cache.ts`): caches at request level (model+instructions+prompt+JSON schema), stores raw output, re-parses with zod, `LlmCacheMiss` in offline mode, injectable `Generate` for tests. This is simpler and already deterministic → **keep**.
-- Middleware becomes the right tool only if we adopt tool loops (each step = separate model call, params include prior tool results). Then: a file-backed `wrapGenerate` middleware in `@s2d/llm`, honoring `LLM_OFFLINE`.
+- Current `@narrata/llm` (`packages/llm/src/client.ts`, `cache.ts`): caches at request level (model+instructions+prompt+JSON schema), stores raw output, re-parses with zod, `LlmCacheMiss` in offline mode, injectable `Generate` for tests. This is simpler and already deterministic → **keep**.
+- Middleware becomes the right tool only if we adopt tool loops (each step = separate model call, params include prior tool results). Then: a file-backed `wrapGenerate` middleware in `@narrata/llm`, honoring `LLM_OFFLINE`.
 
 ### Fit with packages/llm
 
@@ -223,7 +223,7 @@ Context: first request = prompt only; then one long-lived session: server stream
 - Current API: `import { serve, upgradeWebSocket } from '@hono/node-server'` + `new WebSocketServer({ noServer: true })` from `ws`, passed as `serve({ fetch: app.fetch, websocket: { server: wss } })` — https://raw.githubusercontent.com/honojs/node-server/main/README.md (§ WebSocket). Installed `@hono/node-server@2.1.11` already exports `upgradeWebSocket` and the `websocket?` serve option (`dist/index.d.mts`).
 - **Needs a new dep:** "install `ws` (and `@types/ws`) in your project" — node-server README. `ws` is not in our `node_modules/.pnpm` (only a devDependency of node-server) → dependency approval (AGENTS.md).
 - Handler: `upgradeWebSocket((c) => ({ onOpen, onMessage(evt, ws), onClose, onError }))`; `ws: WSContext` with `send(string|ArrayBuffer|Uint8Array)`, `close(code?, reason?)`, `readyState`; `evt.data: string | Blob | ArrayBufferLike` (untyped) — `hono/dist/types/helper/websocket/index.d.ts`.
-- **Gotcha (CORS):** "If you use middleware that modifies headers (e.g., applying CORS) on a route that uses WebSocket Helper, you may encounter an error saying you can't modify immutable headers" — https://hono.dev/docs/helpers/websocket. Our `app.use("*", cors(...))` (`services/api/src/app.ts:16`) covers every route → would need path scoping.
+- **Gotcha (CORS):** "If you use middleware that modifies headers (e.g., applying CORS) on a route that uses WebSocket Helper, you may encounter an error saying you can't modify immutable headers" — https://hono.dev/docs/helpers/websocket. Our `app.use("*", cors(...))` (`apps/api/src/app.ts:16`) covers every route → would need path scoping.
 - **`hc` `$ws()`:** supported ("Handlers defined with WebSocket Helper support RPC mode", `client.ws.$ws()`) — https://hono.dev/docs/helpers/websocket. Type: `$ws: (args?: I) => WebSocket`, only for routes with `outputFormat: 'ws'` — `hono/dist/types/client/types.d.ts:95`. Only `param`/`query` typed; returns a **plain DOM `WebSocket`**, message payloads untyped (client rewrites protocol to `ws`, calls `new WebSocket(url)` — `hono/dist/client/client.js:115-126`). Zod-parse every message yourself.
 - **No reconnect/resume built in.** DOM `WebSocket` has only `send/close` + `open/message/error/close` events — https://developer.mozilla.org/en-US/docs/Web/API/WebSocket. No `Last-Event-ID` equivalent → own seq + "resume from N" message. MDN also: no backpressure (same page).
 
@@ -247,7 +247,7 @@ Context: first request = prompt only; then one long-lived session: server stream
 - **Timeout risk:** rewrite proxy uses `proxyTimeout || 30000` ms (`experimental.proxyTimeout`) — proxy-request.js. Long SSE/WS through a rewrite may be cut unless heartbeats < 30 s or the option is raised.
 - **Compression risk:** "Next.js uses `gzip` to compress rendered content and static files when using `next start`" — https://nextjs.org/docs/app/api-reference/config/next-config-js/compress. Gzip can buffer `text/event-stream`; not verified for proxied rewrites → if proxying, set `compress: false` and test.
 - Route handler as manual proxy can return a streamed `Response` (§ Streaming, `ReadableStream`) — https://nextjs.org/docs/app/api-reference/file-conventions/route. OK for SSE passthrough, not WS. Extra hop + abort plumbing, no gain.
-- **Direct `:4000` with CORS (recommended):** `cors({ origin })` already set (`services/api/src/app.ts:16`); `EventSource` cross-origin without credentials works with it (section 2). No proxy, no buffering surprises. One `NEXT_PUBLIC_API_URL` for `hc` + `EventSource`.
+- **Direct `:4000` with CORS (recommended):** `cors({ origin })` already set (`apps/api/src/app.ts:16`); `EventSource` cross-origin without credentials works with it (section 2). No proxy, no buffering surprises. One `NEXT_PUBLIC_API_URL` for `hc` + `EventSource`.
 
 ### 4.4 Recommendation (1 day, ~4 devs)
 
@@ -258,4 +258,4 @@ Context: first request = prompt only; then one long-lived session: server stream
    - `POST /sessions/:id/commands` → `SessionCommand` zod union (`edit_story_point | approve | what_if`) → `{accepted, cmdSeq}`; work runs async, results on the stream
 3. Server: per-session serial command queue (one promise chain) = ordering guarantee; newer command may `abort()` a running re-run (section 2 `AbortController`). What-if = forked scenario copy → engine → `compare` → `run_result`.
 4. Client: one `EventSource` per tab + reducer over events; `hc` for commands; browser → `:4000` directly.
-5. Split: A = `SessionEvent`/`SessionCommand` in `@s2d/schema` (owner approval), B = routes + queue + tests, C = timeline/editor UI, D = cascade `onEvent` + partial re-run. Revisit WS only on a real duplex need.
+5. Split: A = `SessionEvent`/`SessionCommand` in `@narrata/schema` (owner approval), B = routes + queue + tests, C = timeline/editor UI, D = cascade `onEvent` + partial re-run. Revisit WS only on a real duplex need.
