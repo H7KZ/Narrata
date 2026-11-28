@@ -1,23 +1,15 @@
-/**
- * Cascade adapter, owned by the cascade team (docs/handoffs/cascade.md).
- * Change freely; keep `Ports["cascade"]` in ../ports.ts and tests/support/fakePorts.ts in sync.
- */
-import { basename, dirname } from "node:path";
+/** Cascade adapter: agents A1–A5 and what-if, with the job's LLM. */
 import { runCascade, storyGate, whatIf } from "@narrata/agents";
-import { createLlm, type Llm } from "@narrata/llm";
 import type { Ports } from "../ports";
+import type { LlmFactory } from "./llm";
 
-export function cascadePort(): Ports["cascade"] {
-  let llm: Llm | undefined;
-  // lazy: constructing the app (tests, server start) must not read LLM env or touch the cache
-  const getLlm = () => (llm ??= createLlm());
-
+export function cascadePort(llmFor: LlmFactory): Ports["cascade"] {
   return {
-    async run(input, { dir, until, onEvent, signal, expectations }) {
+    async run(input, { dir, runId, until, onEvent, signal, expectations, llm }) {
       await runCascade(input, {
-        llm: getLlm(),
-        runsDir: dirname(dir),
-        runId: basename(dir),
+        llm: llmFor(llm),
+        dir,
+        runId,
         until,
         onEvent,
         signal,
@@ -27,6 +19,7 @@ export function cascadePort(): Ports["cascade"] {
         ...(expectations && { keepExpectations: expectations }),
       });
     },
-    whatIf: (question, base, { onEvent, signal }) => whatIf(getLlm(), question, base, { onEvent, signal }),
+    whatIf: (question, base, { onEvent, signal, llm }) =>
+      whatIf(llmFor(llm), question, base, { onEvent, signal }),
   };
 }

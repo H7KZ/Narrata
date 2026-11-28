@@ -103,7 +103,12 @@ export default tseslint.config(
   },
   {
     // CLI and servers may log.
-    files: ["apps/api/src/cli/**", "apps/api/src/server.ts", "packages/agents/tests/evals/**"],
+    files: [
+      "apps/api/src/cli/**",
+      "apps/api/src/server.ts",
+      "apps/api/src/worker.ts",
+      "packages/agents/tests/evals/**",
+    ],
     rules: { "no-console": "off" },
   },
   {

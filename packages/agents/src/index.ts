@@ -20,3 +20,4 @@ export {
 } from "./checks";
 export { storyGate, baselineDrift, formatExpectationFailure } from "./gate";
 export { CASCADE_STEPS } from "./cascade";
+export { fsRunDir, memoryRunDir, assertRunFileName, readJson, writeJson, type RunDir } from "./runDir";

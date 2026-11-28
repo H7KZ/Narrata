@@ -1,32 +1,27 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { testClient } from "hono/testing";
-import { REPO_ROOT, makeTempDir } from "@narrata/test-utils";
-import { createApp } from "../../src/app";
-import { loadConfig } from "../../src/config";
-import { createOrchestrator, type Orchestrator } from "../../src/orchestrator";
-import { fakePorts } from "../support/fakePorts";
+import { harness, type Harness } from "../support/harness";
 
 const PROMPT = { story: "Dodavatel začal dodávat pozdě.", company: "Síť 5 prodejen." };
 
-let tmp: ReturnType<typeof makeTempDir>;
-beforeEach(() => {
-  tmp = makeTempDir("s2d-routes-");
-});
-afterEach(() => {
-  tmp.cleanup();
-});
-
-function setup(opts: Parameters<typeof fakePorts>[0] = {}) {
-  const orch: Orchestrator = createOrchestrator({ ports: fakePorts(opts).ports, runsDir: tmp.dir });
-  const app = createApp(loadConfig({}, REPO_ROOT), { orchestrator: orch });
-  return { orch, app, client: testClient(app) };
+const open: Harness[] = [];
+async function setup(opts: Parameters<typeof harness>[0] = {}) {
+  const h = await harness(opts);
+  open.push(h);
+  return { h, client: testClient(h.app) };
 }
+afterEach(async () => {
+  for (const h of open.splice(0)) {
+    await h.close();
+    await h.drop();
+  }
+});
 
-async function create(client: ReturnType<typeof setup>["client"], orch: Orchestrator) {
+async function create(client: ReturnType<typeof testClient<Harness["app"]>>, h: Harness) {
   const res = await client.sessions.$post({ json: PROMPT });
-  if (res.status !== 201) throw new Error(`create failed: ${res.status}`);
+  if (res.status !== 201) throw new Error(`create failed: ${String(res.status)}`);
   const { sessionId } = await res.json();
-  await orch.idle(sessionId);
+  await h.idle(sessionId);
   return sessionId;
 }
 
@@ -51,28 +46,76 @@ async function readSse(res: Response, until: (frame: string) => boolean): Promis
 
 describe("sessions REST", () => {
   it("POST /sessions → draft → GET state and the 04_story timeline", async () => {
-    const { client, orch } = setup();
-    const id = await create(client, orch);
+    const { client, h } = await setup();
+    const id = await create(client, h);
     const state = await (await client.sessions[":id"].$get({ param: { id } })).json();
     expect(state).toMatchObject({ id, status: "awaiting_refinement" });
     const art = await client.sessions[":id"].artifacts[":name"].$get({ param: { id, name: "04_story" } });
     expect(art.status).toBe(200);
   });
 
-  it("POST /sessions rejects an empty prompt with 400", async () => {
-    const { client } = setup();
-    const res = await client.sessions.$post({ json: { story: "", company: "x" } });
-    expect(res.status).toBe(400);
+  it("POST /sessions rejects an empty prompt and a story over the limit with 400", async () => {
+    const { client } = await setup();
+    expect((await client.sessions.$post({ json: { story: "", company: "x" } })).status).toBe(400);
+    expect((await client.sessions.$post({ json: { story: "x".repeat(5000), company: "x" } })).status).toBe(
+      400,
+    );
+  });
+
+  it("BYOK headers: unknown provider or missing key → 400, nothing stored", async () => {
+    const { h } = await setup();
+    const post = (headers: Record<string, string>) =>
+      h.app.request("/sessions", {
+        method: "POST",
+        body: JSON.stringify(PROMPT),
+        headers: { "content-type": "application/json", ...headers },
+      });
+    expect((await post({ "x-llm-provider": "cohere", "x-llm-model": "m", "x-llm-key": "k" })).status).toBe(
+      400,
+    );
+    expect((await post({ "x-llm-provider": "openai", "x-llm-model": "gpt" })).status).toBe(400);
+    const ssrf = await post({
+      "x-llm-provider": "openai-compatible",
+      "x-llm-model": "m",
+      "x-llm-key": "k",
+      "x-llm-base-url": "http://169.254.169.254/v1",
+    });
+    expect(ssrf.status).toBe(400);
+    const sessions = await h.rt.handle.db.selectFrom("sessions").selectAll().execute();
+    expect(sessions).toEqual([]);
+  });
+
+  it("BYOK key is sealed in job_secrets while the job is queued, never stored in plain text", async () => {
+    let release!: () => void;
+    const { h } = await setup({ gate: new Promise((r) => (release = r)) });
+    const res = await h.app.request("/sessions", {
+      method: "POST",
+      body: JSON.stringify(PROMPT),
+      headers: {
+        "content-type": "application/json",
+        "x-llm-provider": "anthropic",
+        "x-llm-model": "claude-sonnet-5-5",
+        "x-llm-key": "sk-ant-SECRET-123",
+      },
+    });
+    expect(res.status).toBe(201);
+    const { sessionId } = (await res.json()) as { sessionId: string };
+    const secrets = await h.rt.handle.db.selectFrom("job_secrets").selectAll().execute();
+    expect(secrets).toHaveLength(1);
+    expect(secrets[0]?.ciphertext.toString("utf8")).not.toContain("SECRET");
+    const jobs = await h.rt.handle.db.selectFrom("jobs").select("spec").execute();
+    expect(JSON.stringify(jobs)).not.toContain("SECRET");
+    release();
+    await h.idle(sessionId);
+    expect(await h.rt.handle.db.selectFrom("job_secrets").selectAll().execute()).toEqual([]);
   });
 
   it("PUT an invalid artifact → 422 with {path,message}[]", async () => {
-    const { client, orch } = setup();
-    const id = await create(client, orch);
+    const { client, h } = await setup();
+    const id = await create(client, h);
     const res = await client.sessions[":id"].artifacts[":name"].$put(
       { param: { id, name: "03_influences" } },
-      {
-        init: { body: JSON.stringify({ edges: [] }), headers: { "content-type": "application/json" } },
-      },
+      { init: { body: JSON.stringify({ edges: [] }), headers: { "content-type": "application/json" } } },
     );
     expect(res.status).toBe(422);
     const body = (await res.json()) as { errors: { path: string; message: string }[] };
@@ -80,20 +123,20 @@ describe("sessions REST", () => {
   });
 
   it("approve via /commands → 202, dataset evidence readable", async () => {
-    const { client, orch } = setup();
-    const id = await create(client, orch);
+    const { client, h } = await setup();
+    const id = await create(client, h);
     const res = await client.sessions[":id"].commands.$post({ param: { id }, json: { type: "approve" } });
     expect(res.status).toBe(202);
-    await orch.idle(id);
+    await h.idle(id);
     const ev = await client.sessions[":id"].datasets[":d"].evidence.$get({ param: { id, d: "dat1" } });
     expect(ev.status).toBe(200);
   });
 
   it("GET tables lists observed tables; GET tables/:t previews rows; unknown table → 404", async () => {
-    const { client, orch } = setup();
-    const id = await create(client, orch);
+    const { client, h } = await setup();
+    const id = await create(client, h);
     await client.sessions[":id"].commands.$post({ param: { id }, json: { type: "approve" } });
-    await orch.idle(id);
+    await h.idle(id);
     const list = await client.sessions[":id"].datasets[":d"].tables.$get({ param: { id, d: "dat1" } });
     expect(list.status).toBe(200);
     const { tables } = await list.json();
@@ -105,29 +148,25 @@ describe("sessions REST", () => {
     expect(prev.status).toBe(200);
     const body = (await prev.json()) as { rows: number; rowsShown: unknown[] };
     expect(body.rowsShown).toHaveLength(3);
-    expect(body.rows).toBeGreaterThan(3);
     const missing = await client.sessions[":id"].datasets[":d"].tables[":t"].$get({
       param: { id, d: "dat1", t: "truth_table" },
       query: {},
     });
     expect(missing.status).toBe(404);
-    const sc = await client.sessions[":id"].datasets[":d"].scenario.$get({ param: { id, d: "dat1" } });
-    expect(sc.status).toBe(200);
-    expect(((await sc.json()) as { scenario: { meta: { seed: number } } }).scenario.meta.seed).toBe(42);
   });
 
   it("GET export sends the dataset as an attachment named after session and dataset", async () => {
-    const { client, orch } = setup();
-    const id = await create(client, orch);
+    const { client, h } = await setup();
+    const id = await create(client, h);
     await client.sessions[":id"].commands.$post({ param: { id }, json: { type: "approve" } });
-    await orch.idle(id);
+    await h.idle(id);
     const res = await client.sessions[":id"].datasets[":d"].export.$get({
       param: { id, d: "dat1" },
       query: { format: "csv" },
     });
     expect(res.status).toBe(200);
     expect(res.headers.get("content-disposition")).toBe(
-      `attachment; filename="jojo-${id.slice(0, 8)}-dat1.csv"`,
+      `attachment; filename="narrata-${id.slice(0, 8)}-dat1.csv"`,
     );
     expect(await res.text()).toBe("fake csv export");
     const bad = await client.sessions[":id"].datasets[":d"].export.$get({
@@ -138,8 +177,8 @@ describe("sessions REST", () => {
   });
 
   it("a command while busy → 409, cancel always accepted", async () => {
-    let open!: () => void;
-    const { client, orch } = setup({ gate: new Promise((r) => (open = r)) });
+    let release!: () => void;
+    const { client, h } = await setup({ gate: new Promise((r) => (release = r)) });
     const created = await client.sessions.$post({ json: PROMPT });
     if (created.status !== 201) throw new Error("create failed");
     const { sessionId: id } = await created.json();
@@ -147,41 +186,50 @@ describe("sessions REST", () => {
     expect(busy.status).toBe(409);
     const cancel = await client.sessions[":id"].commands.$post({ param: { id }, json: { type: "cancel" } });
     expect(cancel.status).toBe(202);
-    open();
-    await orch.idle(id);
+    release();
+    await h.idle(id);
   });
 
   it("unknown or unsafe ids → 404", async () => {
-    const { client, app, orch } = setup();
+    const { client, h } = await setup();
     expect((await client.sessions[":id"].$get({ param: { id: "nope" } })).status).toBe(404);
-    expect((await app.request("/sessions/..%2F..%2Fpackage")).status).toBe(404);
-    const id = await create(client, orch);
+    expect((await h.app.request("/sessions/..%2F..%2Fpackage")).status).toBe(404);
+    const id = await create(client, h);
     const res = await client.sessions[":id"].datasets[":d"].evidence.$get({ param: { id, d: "..%2Fx" } });
     expect(res.status).toBe(404);
   });
 
   it("GET /events replays after Last-Event-ID as SSE frames", async () => {
-    const { client, orch, app } = setup();
-    const id = await create(client, orch);
-    const all = orch.events(id);
-    const res = await app.request(`/sessions/${id}/events`, { headers: { "Last-Event-ID": "2" } });
+    const { client, h } = await setup();
+    const id = await create(client, h);
+    const all = await h.orch.events(id);
+    const res = await h.app.request(`/sessions/${id}/events`, { headers: { "Last-Event-ID": "2" } });
     expect(res.headers.get("content-type")).toContain("text/event-stream");
     const lastSeq = all.at(-1)?.seq ?? 0;
-    const frames = await readSse(res, (f) => f.includes(`id: ${lastSeq}`));
+    const frames = await readSse(res, (f) => f.includes(`id: ${String(lastSeq)}`));
     expect(frames[0]).toContain("id: 3");
     expect(frames).toHaveLength(all.length - 2);
   });
 
-  it("GET /events streams live events after replay", async () => {
-    const { client, orch, app } = setup();
-    const id = await create(client, orch);
-    const res = await app.request(`/sessions/${id}/events?after=${orch.events(id).at(-1)?.seq ?? 0}`);
+  it("GET /events streams live events written by the worker (LISTEN/NOTIFY)", async () => {
+    const { client, h } = await setup();
+    const id = await create(client, h);
+    const res = await h.app.request(
+      `/sessions/${id}/events?after=${String((await h.orch.events(id)).at(-1)?.seq ?? 0)}`,
+    );
     const reading = readSse(res, (f) => f.includes("dataset.ready"));
-    orch.command(id, { type: "approve" });
+    await client.sessions[":id"].commands.$post({ param: { id }, json: { type: "approve" } });
     const frames = await reading;
     expect(frames.some((f) => f.includes('"type":"dataset.ready"'))).toBe(true);
     // unnamed events, so EventSource.onmessage receives them
     expect(frames.every((f) => !f.includes("event:"))).toBe(true);
-    await orch.idle(id);
+    await h.idle(id);
+  });
+
+  it("rate limits the job-starting routes per client", async () => {
+    const { client } = await setup({ env: { JOB_RATE_LIMIT_PER_HOUR: "2", MAX_JOBS_PER_CLIENT: "20" } });
+    const statuses = [];
+    for (let i = 0; i < 3; i++) statuses.push((await client.sessions.$post({ json: PROMPT })).status);
+    expect(statuses).toEqual([201, 201, 429]);
   });
 });

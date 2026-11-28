@@ -2,11 +2,10 @@
  * The ONLY entry point to LLMs in the repo (AGENTS.md rule 7).
  * Structured output, validated by zod at the boundary, cached on disk so the demo runs offline.
  */
-import { anthropic } from "@ai-sdk/anthropic";
-import { createOpenAI, openai } from "@ai-sdk/openai";
-import { generateText, jsonSchema, NoObjectGeneratedError, Output, zodSchema, type LanguageModel } from "ai";
+import { generateText, jsonSchema, NoObjectGeneratedError, Output, zodSchema } from "ai";
 import { z } from "zod";
-import { DiskCache, cacheKey } from "./cache";
+import { DiskCache, cacheKey, type LlmCache } from "./cache";
+import { providerOf, resolveModel, type LlmCredentials } from "./providers";
 import { readLlmEnv } from "./env";
 
 export interface ObjectRequest<T> {
@@ -26,6 +25,8 @@ export type Generate = (req: {
   instructions: string;
   prompt: string;
   model: string;
+  /** The user's key (BYOK); absent = the provider's env key. */
+  credentials?: LlmCredentials | undefined;
 }) => Promise<unknown>;
 
 export class LlmCacheMiss extends Error {
@@ -45,22 +46,6 @@ export class LlmOutputInvalid extends Error {
     super(`LLM output for ${schemaName} failed validation:\n${issues}`);
     this.name = "LlmOutputInvalid";
   }
-}
-
-/** Groq speaks the OpenAI Chat Completions API (its Responses API is partial), key in GROQ_API_KEY. */
-export const GROQ_BASE_URL = "https://api.groq.com/openai/v1";
-
-/** "anthropic:claude-sonnet-5-5" / "groq:openai/gpt-oss-120b" -> provider model instance. */
-export function resolveModel(id: string): LanguageModel {
-  const [provider, ...rest] = id.split(":");
-  const name = rest.join(":");
-  if (provider === "anthropic") return anthropic(name);
-  if (provider === "openai") return openai(name);
-  if (provider === "groq")
-    return createOpenAI({ name: "groq", baseURL: GROQ_BASE_URL, apiKey: process.env.GROQ_API_KEY }).chat(
-      name,
-    );
-  throw new Error(`Unknown LLM provider in "${id}"`);
 }
 
 /** Per-request limit (LLM_TIMEOUT_MS, default 4 min): one hung HTTP call must not block a job forever. */
@@ -106,14 +91,23 @@ async function withTimeout<T>(schemaName: string, run: (abortSignal: AbortSignal
   }
 }
 
-export const aiSdkGenerate: Generate = async ({ schemaName, schema, instructions, prompt, model }) => {
+export const aiSdkGenerate: Generate = async ({
+  schemaName,
+  schema,
+  instructions,
+  prompt,
+  model,
+  credentials,
+}) => {
   if (model.startsWith("anthropic:"))
-    return anthropicJsonText({ schemaName, schema, instructions, prompt, model });
+    return anthropicJsonText({ schemaName, schema, instructions, prompt, model, credentials });
+  const provider = providerOf(model);
+  const openAiLike = provider === "openai" || provider === "openrouter" || provider === "openai-compatible";
   try {
     const result = await withTimeout(schemaName, (abortSignal) =>
       generateText({
         abortSignal,
-        model: resolveModel(model),
+        model: resolveModel(model, credentials),
         // an empty system block is rejected by some providers
         instructions: instructions || undefined,
         prompt,
@@ -124,7 +118,7 @@ export const aiSdkGenerate: Generate = async ({ schemaName, schema, instructions
           providerOptions: { openai: { strictJsonSchema: false, reasoningEffort: "low" } },
         }),
         // OpenAI strict mode needs every property required; ours has optional ones (zod validates anyway)
-        ...(model.startsWith("openai:") && { providerOptions: { openai: { strictJsonSchema: false } } }),
+        ...(openAiLike && { providerOptions: { openai: { strictJsonSchema: false } } }),
       }),
     );
     return result.output;
@@ -155,12 +149,14 @@ async function anthropicJsonText({
   instructions,
   prompt,
   model,
+  credentials,
 }: {
   schemaName: string;
   schema: z.ZodType;
   instructions: string;
   prompt: string;
   model: string;
+  credentials?: LlmCredentials | undefined;
 }): Promise<unknown> {
   const js = JSON.stringify(untuple(z.toJSONSchema(schema, { io: "input", unrepresentable: "any" })));
   const directive =
@@ -173,7 +169,7 @@ async function anthropicJsonText({
     return parseJson(r.text);
   };
   const first = await withTimeout(schemaName, (abortSignal) =>
-    generateText({ abortSignal, model: resolveModel(model), instructions: system, prompt }),
+    generateText({ abortSignal, model: resolveModel(model, credentials), instructions: system, prompt }),
   );
   const raw = read(first);
   // valid: done. Otherwise one follow-up turn with the model's own answer and what is wrong with it
@@ -190,7 +186,7 @@ async function anthropicJsonText({
   const again = await withTimeout(schemaName, (abortSignal) =>
     generateText({
       abortSignal,
-      model: resolveModel(model),
+      model: resolveModel(model, credentials),
       instructions: system,
       messages: [
         { role: "user", content: prompt },
@@ -264,6 +260,10 @@ function parseJson(text: string | undefined): unknown {
 
 export interface LlmOptions {
   generate?: Generate;
+  /** Cache to read and write (Postgres in the API). Default: the disk cache in `cacheDir`. */
+  cache?: LlmCache;
+  /** The user's key for every call (BYOK). */
+  credentials?: LlmCredentials;
   cacheDir?: string;
   offline?: boolean;
   model?: string;
@@ -276,9 +276,13 @@ export interface Llm {
 }
 
 export function createLlm(opts: LlmOptions = {}): Llm {
-  const needEnv = opts.cacheDir === undefined || opts.offline === undefined || opts.model === undefined;
+  const needEnv =
+    (opts.cacheDir === undefined && opts.cache === undefined) ||
+    opts.offline === undefined ||
+    opts.model === undefined;
   const env = needEnv ? readLlmEnv() : { cacheDir: "", offline: false, model: "", modelBySchema: {} };
-  const cache = new DiskCache(opts.cacheDir ?? env.cacheDir, process.env.LLM_CACHE_TRACE || undefined);
+  const cache: LlmCache =
+    opts.cache ?? new DiskCache(opts.cacheDir ?? env.cacheDir, process.env.LLM_CACHE_TRACE || undefined);
   const offline = opts.offline ?? env.offline;
   const defaultModel = opts.model ?? env.model;
   const modelBySchema = opts.modelBySchema ?? env.modelBySchema;
@@ -296,7 +300,7 @@ export function createLlm(opts: LlmOptions = {}): Llm {
       });
 
       // Cache stores the RAW provider output so schemas with transforms/defaults re-parse cleanly.
-      const hit = cache.get(key);
+      const hit = await cache.get(key);
       if (hit) {
         const parsed = req.schema.safeParse(hit.output);
         if (parsed.success) return parsed.data;
@@ -312,9 +316,10 @@ export function createLlm(opts: LlmOptions = {}): Llm {
         instructions,
         prompt: req.prompt,
         model,
+        credentials: opts.credentials,
       });
       const value = parseOrThrow(req, raw);
-      cache.set({ key, model, schemaName: req.schemaName, output: raw });
+      await cache.set({ key, model, schemaName: req.schemaName, output: raw });
       return value;
     },
   };

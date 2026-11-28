@@ -57,6 +57,7 @@ export async function detectiveCmd(dataer: Ports["dataer"], dbPath: string, log:
       if (e.type === "log") log(e.message);
     },
     signal: new AbortController().signal,
+    llm: { mode: "env" },
   });
   log(report.narrative);
   for (const f of report.findings) log(`  - ${f.start} ${f.claim} [${f.entities.join(", ")}]`);

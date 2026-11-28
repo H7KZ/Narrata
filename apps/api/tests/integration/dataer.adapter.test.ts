@@ -40,7 +40,7 @@ const port = (responses: unknown[] = []) => {
     offline: false,
     model: "test:model",
   });
-  return { port: dataerPort({ llm }), calls: fake.calls };
+  return { port: dataerPort(() => llm), calls: fake.calls };
 };
 
 beforeAll(async () => {
@@ -75,7 +75,11 @@ describe("dataer adapter (real)", () => {
     ]);
     const events: unknown[] = [];
     const result = DetectiveResult.parse(
-      await p.detective(db, { onEvent: (e) => events.push(e), signal: new AbortController().signal }),
+      await p.detective(db, {
+        onEvent: (e) => events.push(e),
+        signal: new AbortController().signal,
+        llm: { mode: "replay" },
+      }),
     );
     expect(result.score.recall).toBeGreaterThan(0);
     expect(events).toEqual([{ type: "log", message: "SQL: SELECT count(*) FROM delivery" }]);
@@ -86,7 +90,7 @@ describe("dataer adapter (real)", () => {
     const { port: p } = port([{ action: { tool: "report", report } }]);
     const [e, d] = await Promise.all([
       p.evidence(db, scenario.expectations),
-      p.detective(db, { onEvent: () => {}, signal: new AbortController().signal }),
+      p.detective(db, { onEvent: () => {}, signal: new AbortController().signal, llm: { mode: "replay" } }),
     ]);
     expect(e.series.length).toBeGreaterThan(0);
     expect(d.report).toEqual(report);

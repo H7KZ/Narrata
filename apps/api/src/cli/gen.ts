@@ -36,7 +36,10 @@ export async function gen(opts: GenOptions): Promise<GenResult> {
 
   mkdirSync(opts.outDir, { recursive: true });
   const dbPath = join(opts.outDir, `${scenario.meta.id}_seed${seed}.duckdb`);
-  const dataer = dataerPort();
+  // generation needs no LLM: a replay factory that is never called
+  const dataer = dataerPort(() => {
+    throw new Error("gen does not call an LLM");
+  });
   await dataer.store(run, dbPath);
   log(`wrote ${dbPath}`);
 

@@ -100,6 +100,18 @@ export function compileScenario(raw: unknown): CompileResult {
   const errors: CompileError[] = [];
   const err = (path: string, message: string) => errors.push({ path, message });
 
+  // ---- resource limits (checked here, not in the zod contract: its JSON schema is part of every LLM
+  // cache key, so tightening it would invalidate the recordings) ----
+  if (s.meta.scale !== undefined && s.meta.scale > LIMITS.scale)
+    err("meta.scale", `meta.scale is ${String(s.meta.scale)}; at most ${String(LIMITS.scale)} is allowed.`);
+  s.entities.forEach((e, i) => {
+    if (e.count > LIMITS.rows)
+      err(
+        `entities[${String(i)}].count`,
+        `count is ${String(e.count)}; at most ${String(LIMITS.rows)} rows are allowed.`,
+      );
+  });
+
   const entities = new Map(s.entities.map((e) => [e.name, e]));
   const curves = new Set(s.curves.map((c) => c.id));
   const flows = new Map(s.flows.map((f) => [f.id, f]));

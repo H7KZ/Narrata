@@ -33,7 +33,7 @@ export function newRunId(now: Date): string {
 /** Run (or resume) the cascade. Existing artifacts are reused, missing ones are produced by the agents. */
 export async function cascade(
   input: CascadeInput,
-  opts: CascadeOptions,
+  opts: CascadeOptions & { runsDir: string },
 ): Promise<AccessResult<{ run: RunView }>> {
   if (!RUN_ID.test(opts.runId)) return fail("runId", "runId must match [A-Za-z0-9_-]+");
   if (!input.story.trim()) return fail("story", "story must be a non-empty text");

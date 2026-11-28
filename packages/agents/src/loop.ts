@@ -56,7 +56,8 @@ export interface RepairLoopOptions<T> {
   /** Number of the first attempt (default 1): a resumed repair continues the numbering, so its prompts are new. */
   firstN?: number | undefined;
   /** A rejected attempt (raw agent output or assembled scenario) and why, e.g. to keep it or resume from it. */
-  onRejected?: ((n: number, value: unknown, feedback: Feedback, stage: Stage) => void) | undefined;
+  onRejected?:
+    ((n: number, value: unknown, feedback: Feedback, stage: Stage) => void | Promise<void>) | undefined;
   /**
    * Out of attempts, but some reached the story gate (compiled, passed the checks, ran): return the best
    * of those with `misses` instead of failing. A user-edited story can contradict a fixed hypothesis
@@ -83,9 +84,9 @@ export async function repairLoop<T>(opts: RepairLoopOptions<T>): Promise<RepairR
           feedback: opts.initial.feedback,
         }
       : undefined;
-  const reject = (n: number, value: unknown, fb: Feedback, stage: Stage, raw: unknown) => {
+  const reject = async (n: number, value: unknown, fb: Feedback, stage: Stage, raw: unknown) => {
     history.push({ n, stage, feedback: fb });
-    opts.onRejected?.(n, value, fb, stage);
+    await opts.onRejected?.(n, value, fb, stage);
     const rank = attemptRank({ stage, feedback: fb });
     if (opts.keepBest && best && rank < best.rank) {
       ({ previous, feedback } = best);
@@ -108,7 +109,7 @@ export async function repairLoop<T>(opts: RepairLoopOptions<T>): Promise<RepairR
       if (!(err instanceof LlmOutputInvalid)) throw err;
       const fb = [...describeShape(err.raw), err.issues];
       opts.onEvent?.({ type: "loop.iteration", step: opts.step, n, ok: false, feedback: fb });
-      reject(n, err.raw, fb, "schema", err.raw);
+      await reject(n, err.raw, fb, "schema", err.raw);
       continue;
     }
     const assembled = opts.assemble(output);
@@ -135,7 +136,7 @@ export async function repairLoop<T>(opts: RepairLoopOptions<T>): Promise<RepairR
       (!gateBest || checkErrors.length < gateBest.misses.length)
     )
       gateBest = { scenario: compiledRaw.scenario, output, misses: checkErrors };
-    reject(n, assembled.ok ? assembled.scenario : output, compiled.errors, stage, output);
+    await reject(n, assembled.ok ? assembled.scenario : output, compiled.errors, stage, output);
   }
   if (opts.acceptGateMisses && gateBest) return { ok: true, ...gateBest, iterations: max };
   return { ok: false, feedback, iterations: max };
@@ -171,7 +172,7 @@ export function withSchemaRetry(
      */
     resume?: ((key: string) => RejectedAnswer | undefined) | undefined;
     /** Called for every rejected answer (persist it for `resume`). */
-    onRejected?: ((answer: RejectedAnswer) => void) | undefined;
+    onRejected?: ((answer: RejectedAnswer) => void | Promise<void>) | undefined;
   } = {},
 ): Llm {
   const max = opts.maxIterations ?? MAX_ITERATIONS;
@@ -201,7 +202,7 @@ export function withSchemaRetry(
         } catch (err) {
           if (!(err instanceof LlmOutputInvalid)) throw err;
           opts.onEvent?.({ type: "loop.iteration", step, n, ok: false, feedback: [err.issues] });
-          opts.onRejected?.({ key, n, raw: err.raw, issues: err.issues, byCheck });
+          await opts.onRejected?.({ key, n, raw: err.raw, issues: err.issues, byCheck });
           if (n >= first + max - 1) throw err;
           failed = { err, byCheck };
         }

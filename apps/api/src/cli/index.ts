@@ -3,7 +3,7 @@
  *   gen <scenario.json> [--seed N] [--scale X]
  *   cascade "<story>" "<company>"
  *   evidence <db> | detective <db> | compare <dbA> <dbB>
- *   demo-record [id...]   (offline UI demo bundles, docs/demo-data.md)
+ *   migrate               (apply database migrations)
  */
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -11,12 +11,17 @@ import { createLlm } from "@narrata/llm";
 import { runCascade, storyGate } from "@narrata/agents";
 import { loadConfig } from "../config";
 import { dataerPort } from "../adapters/dataer";
-import { recordDemo } from "../demo/record";
+import { DiskCache } from "@narrata/llm";
+import { llmFactory } from "../adapters/llm";
+import { createDb } from "../db/client";
+import { migrate } from "../db/migrations";
 import { gen } from "./gen";
 import { compareCmd, detectiveCmd, evidenceCmd } from "./inspect";
 
 const [command, ...rest] = process.argv.slice(2);
 const cfg = loadConfig();
+/** The CLI runs with the server env keys (LLM_MODEL, provider keys) and the disk cache. */
+const cliLlm = llmFactory({ cache: new DiskCache(cfg.recordingsDir), recordingsDir: cfg.recordingsDir });
 
 async function main(): Promise<number> {
   switch (command) {
@@ -50,7 +55,7 @@ async function main(): Promise<number> {
         { story, company },
         {
           llm: createLlm(),
-          runsDir: cfg.runsDir,
+          runsDir: resolve(cfg.root, "runs"),
           runId,
           verify: storyGate,
           onEvent: (e) => {
@@ -72,7 +77,7 @@ async function main(): Promise<number> {
       });
       const db = positionals[0];
       if (!db) return usage("evidence <db> [--scenario <scenario.json>]");
-      const ok = await evidenceCmd(dataerPort(), resolve(cfg.root, db), {
+      const ok = await evidenceCmd(dataerPort(cliLlm), resolve(cfg.root, db), {
         ...(values.scenario === undefined ? {} : { scenario: resolve(cfg.root, values.scenario) }),
       });
       return ok ? 0 : 1;
@@ -80,25 +85,27 @@ async function main(): Promise<number> {
     case "compare": {
       const [a, b] = rest;
       if (!a || !b) return usage("compare <dbA> <dbB>");
-      await compareCmd(dataerPort(), resolve(cfg.root, a), resolve(cfg.root, b));
+      await compareCmd(dataerPort(cliLlm), resolve(cfg.root, a), resolve(cfg.root, b));
       return 0;
     }
     case "detective": {
       const [db] = rest;
       if (!db) return usage("detective <db>");
-      await detectiveCmd(dataerPort(), resolve(cfg.root, db));
+      await detectiveCmd(dataerPort(cliLlm), resolve(cfg.root, db));
       return 0;
     }
-    case "demo-record": {
-      await recordDemo({
-        scenariosDir: cfg.scenariosDir,
-        publicDir: resolve(cfg.root, "apps/web/public"),
-        ids: rest,
-      });
+    case "migrate": {
+      const handle = createDb(cfg.databaseUrl);
+      try {
+        const applied = await migrate(handle.db as never);
+        console.log(applied.length ? `applied: ${applied.join(", ")}` : "up to date");
+      } finally {
+        await handle.close();
+      }
       return 0;
     }
     default:
-      return usage("<gen|cascade|evidence|detective|compare|demo-record> ...");
+      return usage("<gen|cascade|evidence|detective|compare|migrate> ...");
   }
 }
 

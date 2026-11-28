@@ -1,0 +1,19 @@
+# Local development services. `make up` starts them; the API and worker run on the host (`pnpm dev`).
+name: narrata-local
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: narrata
+      POSTGRES_PASSWORD: narrata
+      POSTGRES_DB: narrata
+    ports:
+      - "127.0.0.1:45432:5432"
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U narrata -d narrata"]
+      interval: 2s
+      timeout: 3s
+      retries: 30

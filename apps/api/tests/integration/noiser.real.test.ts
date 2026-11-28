@@ -3,16 +3,15 @@
  * (runScenario -> writeRun into DuckDB -> expectations on the sandbox), with the `noise` block on.
  */
 import { join } from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { stopEngineWorker } from "@narrata/engine";
 import { openStore } from "@narrata/analytics";
 import { compileScenario } from "@narrata/engine";
-import { REPO_ROOT, loadScenarioFixture, makeTempDir } from "@narrata/test-utils";
+import { loadScenarioFixture, makeTempDir } from "@narrata/test-utils";
 import type { Scenario } from "@narrata/schema/scenario";
 import { dataerPort } from "../../src/adapters/dataer";
 import { noiserPort } from "../../src/adapters/noiser";
-import { createApp } from "../../src/app";
-import { loadConfig } from "../../src/config";
+import { harness, type Harness } from "../support/harness";
 
 const NOISE = {
   missing: { "sale.unit_price": 0.03, "delivery.actual_date": 0.02 },
@@ -27,14 +26,22 @@ const compiled = (raw: unknown): Scenario => {
 };
 
 const tmp = makeTempDir("noiser-real");
+const noLlm = () => {
+  throw new Error("no LLM here");
+};
+let h: Harness;
+beforeAll(async () => {
+  h = await harness({ worker: false });
+});
 afterAll(async () => {
   tmp.cleanup();
   await stopEngineWorker();
+  await h.close();
+  await h.drop();
 });
 
-const app = createApp(loadConfig({}, REPO_ROOT));
 const validate = (body: unknown) =>
-  app.request("/scenarios/validate", {
+  h.app.request("/scenarios/validate", {
     method: "POST",
     body: JSON.stringify(body),
     headers: { "content-type": "application/json" },
@@ -53,7 +60,7 @@ describe("real noiser via the API", () => {
 
   it("noisy supplier_delay: stored in DuckDB via the real adapters, all expectations still pass", async () => {
     const scenario = compiled(noisy());
-    const dataer = dataerPort();
+    const dataer = dataerPort(noLlm);
     const db = join(tmp.dir, "noisy.duckdb");
     const run = await noiserPort().run(scenario, 42);
     await dataer.store(run, db);
@@ -95,7 +102,7 @@ describe("real noiser via the API", () => {
         return r;
       });
       const t0 = performance.now();
-      const res = await app.request("/health");
+      const res = await h.app.request("/health");
       const latency = performance.now() - t0;
       expect(res.status).toBe(200);
       expect(settled).toBe(false);
