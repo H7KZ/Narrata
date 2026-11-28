@@ -680,9 +680,13 @@ export function readySurface(id: string, datasetId: string, demo = false, live =
         id: "detect",
         component: "Button",
         variant: "primary",
-        label: "Spustit detektiva",
+        label: demo ? "Ukázat detektiva" : "Spustit detektiva",
         action: {
-          event: { name: "detect", userMessage: "Spusť slepého detektiva.", context: { datasetId } },
+          event: {
+            name: "detect",
+            userMessage: demo ? "Ukaž, co našel slepý detektiv." : "Spusť slepého detektiva.",
+            context: { datasetId },
+          },
         },
       },
       {

@@ -397,7 +397,8 @@ export function createLiveSource(sessionId: string, opts: LiveSourceOptions = {}
     });
     // demo: no "Upravit křivky" (a new dataset needs the engine, the replay has only what was recorded)
     emit({ type: "a2ui", message: readySurface(`ready-${datasetId}`, datasetId, demo, !demo) });
-    emit({ type: "suggest", items: suggestions });
+    // read-only (gallery): nothing can start a job, so no what-if suggestions
+    emit({ type: "suggest", items: demo ? [] : suggestions });
     if (info?.parent) {
       const passed = ev.expectations.filter((e) => e.pass).length;
       say(
@@ -727,7 +728,9 @@ export function createLiveSource(sessionId: string, opts: LiveSourceOptions = {}
       // "Upravit křivky" on the ready card: the workspace opens the editor, the source unlocks it
       if (action.name === "open_canvas" && typeof action.context.regenFrom === "string")
         void startRegen(action.context.regenFrom);
-      if (action.name === "detect")
+      // read-only (gallery): the detective already ran when the case was seeded; show its result
+      if (action.name === "detect" && demo) void showDetective(String(action.context.datasetId));
+      else if (action.name === "detect")
         void command({ type: "detect", datasetId: String(action.context.datasetId) });
       if (action.name === "download" && typeof action.context.path === "string")
         transport.download(`${base}${action.context.path}`);

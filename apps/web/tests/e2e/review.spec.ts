@@ -2,55 +2,41 @@ import { expect, test } from "@playwright/test";
 import { screens, watchErrors } from "./helpers";
 
 /**
- * Visual review of finished live sessions (E2E_REVIEW=<api url>|<sessionId>,<sessionId>…): opens each
- * session in the UI (SSE replay rebuilds the whole thread) and screenshots every panel.
- * The API must allow the UI origin (CORS_ORIGIN=http://localhost:3310) and use the runs dir of the sessions.
+ * Screenshot review: every main page in light and dark, desktop and phone width, plus a gallery
+ * session. Files land in out/e2e-screens/review/ for a human (or an agent) to look at.
  */
-const spec = process.env.E2E_REVIEW ?? "";
-const [api = "", list = ""] = spec.split("|");
-const sessions = list.split(",").filter(Boolean);
+const shot = screens("review");
+const PAGES = ["/", "/studio", "/galerie", "/vyuka", "/api-docs", "/nastaveni"];
 
-test.skip(!api || sessions.length === 0, "set E2E_REVIEW=<api>|<id,id>");
-
-for (const id of sessions) {
-  test(`review ${id}`, async ({ page }) => {
-    const errors = watchErrors(page);
-    const shot = screens(`review-${id.slice(0, 8)}`);
-    await page.goto(`/chat?s=${id}&api=${encodeURIComponent(api)}`);
-    // every dataset the API knows must come back from the SSE replay, a what-if one with its comparison tab
-    const state = (await (await page.request.get(`${api}/sessions/${id}`)).json()) as {
-      datasets: { id: string; parent: string | null }[];
-    };
-    for (const d of state.datasets) {
-      await expect(page.getByRole("region", { name: `Dataset ${d.id}` })).toBeVisible({ timeout: 60_000 });
-      if (d.parent)
-        await expect(
-          page
-            .getByRole("region", { name: `Dataset ${d.id}` })
-            .getByRole("tab", { name: `Porovnání s ${d.parent}` }),
-        ).toBeVisible();
-    }
-    await page.waitForTimeout(1000);
-    // labels first: nth() locators re-resolve, and opening a tab adds regions (table cards) in between
-    const labels = await Promise.all(
-      (await page.getByRole("region").all()).map((r) => r.getAttribute("aria-label")),
-    );
-    for (const [i, label] of labels.entries()) {
-      const name = label ?? "panel";
-      const region = page
-        .getByRole("region", { name, exact: true })
-        .nth(labels.slice(0, i).filter((l) => l === label).length);
-      await region.scrollIntoViewIfNeeded();
-      await shot(page, name.replace(/[^\p{L}\d]+/gu, "-").toLowerCase());
-      const tabs = region.getByRole("tab");
-      for (const tab of await tabs.all()) {
-        const label = (await tab.textContent()) ?? "";
-        if (label === "Přehled") continue;
-        await tab.click();
-        await shot(page, `${name}-${label}`.replace(/[^\p{L}\d]+/gu, "-").toLowerCase());
+for (const scheme of ["light", "dark"] as const)
+  for (const width of [1440, 390])
+    test(`review ${scheme} ${String(width)}px`, async ({ page }) => {
+      const errors = watchErrors(page);
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width, height: width > 500 ? 900 : 844 });
+      for (const path of PAGES) {
+        await page.goto(path);
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        // no horizontal overflow on any page
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        expect(overflow, `${path} overflows by ${String(overflow)}px`).toBeLessThanOrEqual(1);
+        await shot(page, `${scheme}-${String(width)}-${path === "/" ? "landing" : path.slice(1)}`, true);
       }
-    }
-    await shot(page, "full-thread", true);
-    expect(errors.filter((e) => !/EventSource|ERR_INCOMPLETE_CHUNKED/.test(e))).toEqual([]);
-  });
-}
+      expect(errors).toEqual([]);
+    });
+
+test("review a gallery session", async ({ page }) => {
+  await page.goto("/galerie");
+  await page
+    .getByRole("link", { name: /Otevřít dataset/ })
+    .first()
+    .click();
+  await expect(page.getByText("Galerie · jen pro čtení")).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Plátno" })
+      .getByRole("tab", { name: /Dataset dat/ })
+      .first(),
+  ).toBeVisible();
+  await shot(page, "gallery-session");
+});

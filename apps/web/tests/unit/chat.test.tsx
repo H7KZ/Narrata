@@ -78,7 +78,7 @@ describe("chat workspace", () => {
     expect(await screen.findByRole("region", { name: "Návrh příběhu" })).toBeInTheDocument();
     fireEvent.click(await screen.findByRole("button", { name: "Generovat data" }));
     expect(await screen.findByRole("region", { name: "Dataset dat1" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Spustit detektiva" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /(Spustit|Ukázat) detektiva/ })).toBeInTheDocument();
   });
 
   it("split layout puts big surfaces in canvas tabs", async () => {
