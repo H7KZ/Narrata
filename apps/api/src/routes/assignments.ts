@@ -10,7 +10,7 @@ import { z } from "zod";
 import { AssignmentCreate, SubmissionCreate } from "@narrata/schema/teaching";
 import { EXPORT_FORMATS } from "../ports";
 import { NotFoundError } from "../store/sessions";
-import { ForbiddenError, type Teaching } from "../teaching";
+import { ClosedError, ForbiddenError, type Teaching } from "../teaching";
 
 const json = <T extends z.ZodType>(schema: T) =>
   zValidator("json", schema, (result, c) => {
@@ -77,6 +77,7 @@ export function assignmentRoutes(t: Teaching) {
   app.onError((err, c) => {
     if (err instanceof NotFoundError) return c.json({ error: err.message }, 404);
     if (err instanceof ForbiddenError) return c.json({ error: err.message }, 403);
+    if (err instanceof ClosedError) return c.json({ error: err.message }, 409);
     console.error(err);
     return c.json({ error: "Internal server error" }, 500);
   });

@@ -29,6 +29,11 @@ export class ForbiddenError extends Error {
   override name = "ForbiddenError";
 }
 
+/** The story is revealed: answers would no longer be blind. */
+export class ClosedError extends Error {
+  override name = "ClosedError";
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 const today = () => new Date().toISOString().slice(0, 10);
@@ -145,6 +150,7 @@ export function teaching(deps: TeachingDeps) {
 
     async submit(id: string, input: SubmissionCreate): Promise<SubmissionResult> {
       const r = await row(id);
+      if (isRevealed(r)) throw new ClosedError("Příběh už je odhalený, odevzdávání je uzavřené.");
       const findings: Finding[] = input.findings.map((f) => ({ ...f, supportingSql: "" }));
       const { score } = await ports.dataer.score(await dbPath(r), { narrative: "", findings });
       const submissionId = randomUUID();

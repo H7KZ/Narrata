@@ -113,6 +113,12 @@ describe("Výuka: assignments", { timeout: 120_000 }, () => {
     };
     expect(view.revealed).toBe(true);
     expect(view.story.length).toBeGreaterThan(0);
+    // once the story is out, answers are no longer blind: submissions are closed
+    const late = await post(`/assignments/${id}/submissions`, {
+      name: "Opozdilec",
+      findings: [{ claim: "x", entities: [], start: "2025-01-01" }],
+    });
+    expect(late.status).toBe(409);
   });
 
   it("the manage endpoints refuse a wrong or missing token; bad input is a 400", async () => {
