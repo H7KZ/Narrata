@@ -34,6 +34,8 @@ export interface RunOptions {
   seed?: number;
   /** Multiplies entity counts >= 50 and arrival rates (A5 loop uses 1). Default: meta.scale ?? 1. */
   scale?: number;
+  /** Rows the run may produce (default LIMITS.rows); tests use a small budget to stay fast. */
+  maxRows?: number;
 }
 
 export function resolveOptions(scenario: Scenario, opts: RunOptions): { seed: number; scale: number } {
@@ -86,7 +88,7 @@ export function runScenario(scenario: Scenario, opts: RunOptions = {}): RunResul
   };
 
   // the budget is taken before anything is allocated: an oversized scenario fails before it fills memory
-  const budget = new RowBudget();
+  const budget = new RowBudget(opts.maxRows);
   budget.take(
     scenario.entities.reduce((n, def) => n + scaledCount(def.count, scale), 0),
     "entities",
