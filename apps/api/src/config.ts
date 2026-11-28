@@ -91,8 +91,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, root = findRepo
   if (production && !e.CREDENTIALS_SECRET)
     throw new Error("Invalid API env: CREDENTIALS_SECRET is required in production.");
   const secretRaw = e.CREDENTIALS_SECRET ?? DEV_SECRET;
-  const allowEnvKeys =
-    e.ALLOW_ENV_KEYS === undefined ? !production : e.ALLOW_ENV_KEYS === "1" || e.ALLOW_ENV_KEYS === "true";
+  // opt-in even in development: without it a job without BYOK headers only replays recordings, so a
+  // local run never spends the provider keys of a local env file by accident
+  const allowEnvKeys = e.ALLOW_ENV_KEYS === "1" || e.ALLOW_ENV_KEYS === "true";
   if (production && allowEnvKeys)
     throw new Error("Invalid API env: ALLOW_ENV_KEYS must stay off in production.");
   return {

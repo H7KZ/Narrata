@@ -24,7 +24,8 @@ describe("loadConfig", () => {
     expect(() =>
       loadConfig({ NODE_ENV: "production", CREDENTIALS_SECRET: secret, ALLOW_ENV_KEYS: "1" }, "/repo"),
     ).toThrow(/ALLOW_ENV_KEYS/);
-    expect(loadConfig({}, "/repo").allowEnvKeys).toBe(true);
+    expect(loadConfig({}, "/repo").allowEnvKeys).toBe(false);
+    expect(loadConfig({ ALLOW_ENV_KEYS: "1" }, "/repo").allowEnvKeys).toBe(true);
   });
 
   it("rejects a credentials secret that is not 32 bytes", () => {

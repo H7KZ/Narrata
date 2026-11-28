@@ -2,7 +2,6 @@
  * Scenario contract (SPEC.md §4) — the single contract between agents and the engine.
  * Change it HERE first, then compiler (noiser/src/compiler), then engine.
  */
-import { LIMITS } from "./limits";
 import { z } from "zod";
 import { Expectation } from "./evidence";
 
@@ -140,7 +139,7 @@ export const Fields = z.record(z.string(), FieldGen);
 // ---------- Entities, curves, flows ----------
 export const EntityDef = z.object({
   name: Ident.describe("entity name = table name"),
-  count: z.number().int().positive().max(LIMITS.rows),
+  count: z.number().int().positive(),
   idPrefix: z.string().regex(/^[A-Z][A-Z0-9]*$/, { error: "idPrefix must be uppercase, e.g. SUP" }),
   fields: Fields,
   visibility: Visibility.optional(),
@@ -283,7 +282,7 @@ export const Scenario = z.object({
      * Multiplies arrival rates and entity counts >= 50 (A5 loop uses 1, see docs/decisions.md). Small entity sets
      * (suppliers, stores) are never scaled so story-point ids like SUP-002 keep existing.
      */
-    scale: z.number().positive().max(LIMITS.scale).optional(),
+    scale: z.number().positive().optional(),
     locale: z.literal("cs-CZ"),
   }),
   entities: z.array(EntityDef).min(1),
