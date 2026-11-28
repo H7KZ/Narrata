@@ -12,7 +12,8 @@
     "./evidence": "./src/evidence.ts",
     "./run": "./src/run.ts",
     "./demo": "./src/demo.ts",
-    "./limits": "./src/limits.ts"
+    "./limits": "./src/limits.ts",
+    "./dashboard": "./src/dashboard.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

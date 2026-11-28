@@ -114,6 +114,11 @@ const migrations: Record<string, Migration> = {
       await sql.raw(INIT).execute(db);
     },
   },
+  "0002_dataset_dashboard": {
+    async up(db: Kysely<unknown>) {
+      await sql`ALTER TABLE datasets ADD COLUMN IF NOT EXISTS dashboard jsonb`.execute(db);
+    },
+  },
 };
 
 const provider: MigrationProvider = { getMigrations: () => Promise.resolve(migrations) };

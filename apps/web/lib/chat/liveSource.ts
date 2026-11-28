@@ -13,7 +13,7 @@ import type {
 } from "@narrata/schema/api";
 import type { MetricDiff, TableInfo, TablePreview } from "@narrata/schema/evidence";
 import type { Step } from "../a2ui/catalog";
-import { a2ui } from "../a2ui/protocol";
+import { a2ui, type ComponentNode } from "../a2ui/protocol";
 import { plural } from "../format";
 import {
   attemptDetail,
@@ -353,7 +353,7 @@ export function createLiveSource(sessionId: string, opts: LiveSourceOptions = {}
       story = await getJson<{ value: StoryArtifact }>(`${base}/artifacts/04_story`)
         .then((r) => r.value)
         .catch(() => null);
-    const [ev, tables, own, labels] = await Promise.all([
+    const [ev, tables, own, labels, dashboard] = await Promise.all([
       getJson<DatasetEvidence>(`${base}/datasets/${datasetId}/evidence`),
       loadTables(datasetId),
       // the dataset's own scenario: a what-if moved its curves, so its markers move too
@@ -361,6 +361,12 @@ export function createLiveSource(sessionId: string, opts: LiveSourceOptions = {}
         .then((r) => r.scenario)
         .catch(() => story),
       labelsFor(datasetId),
+      // optional: an older or failing dataset still opens without its dashboard tab
+      getJson<{ dashboard: { components: ComponentNode[]; dataModel: Record<string, unknown> } }>(
+        `${base}/datasets/${datasetId}/dashboard`,
+      )
+        .then((r) => r.dashboard)
+        .catch(() => undefined),
     ]);
     // a what-if dataset carries its comparison with the parent as a tab ("Porovnání s dat1")
     const state = await getJson<SessionState>(base);
@@ -385,7 +391,8 @@ export function createLiveSource(sessionId: string, opts: LiveSourceOptions = {}
         humanizeDataset(evidenceToView(datasetId, ev, own, tables), labels),
         demo,
         compare,
-        demo ? (opts.exports?.[datasetId] ?? []) : undefined,
+        opts.exports?.[datasetId],
+        dashboard,
       ),
     });
     // demo: no "Upravit křivky" (a new dataset needs the engine, the replay has only what was recorded)

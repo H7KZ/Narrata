@@ -30,6 +30,16 @@ const num = (v: unknown): number | null => {
   return Number.isFinite(n) ? n : null;
 };
 
+/** "2026-04-13" → "13. 4."; anything else unchanged. */
+export const shortDay = (v: string): string => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v);
+  return m ? `${String(Number(m[3]))}. ${String(Number(m[2]))}.` : v;
+};
+
+/** Axis ticks: compact ("4 mil.") so long numbers never crowd the plot. */
+export const formatTick = (v: number, locale = "cs-CZ") =>
+  new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 1 }).format(v);
+
 export const formatNumber = (v: number, locale = "cs-CZ") =>
   new Intl.NumberFormat(locale, { maximumFractionDigits: Math.abs(v) < 10 ? 2 : 0 }).format(v);
 
@@ -99,13 +109,15 @@ export function lineOptions(
         color: theme.muted,
         fontSize: 11,
         hideOverlap: true,
-        formatter: (v: string) => {
-          const [y, m, d] = v.split("-");
-          return y && m && d ? `${String(Number(d))}. ${String(Number(m))}.` : v;
-        },
+        formatter: shortDay,
       },
     },
-    yAxis: { type: "value", scale: false, ...axisCommon(theme), axisLine: { show: false } },
+    yAxis: {
+      type: "value",
+      ...axisCommon(theme),
+      axisLine: { show: false },
+      axisLabel: { color: theme.muted, fontSize: 11, formatter: (v: number) => formatTick(v, input.locale) },
+    },
     series: input.lines.map((s, i) => ({
       type: "line" as const,
       name: s.label,
@@ -161,8 +173,14 @@ export function barOptions(
       data: input.data.map((r) => cellText(r[xKey])),
       ...axisCommon(theme),
       splitLine: { show: false },
+      axisLabel: { color: theme.muted, fontSize: 11, hideOverlap: true, formatter: shortDay },
     },
-    yAxis: { type: "value", ...axisCommon(theme), axisLine: { show: false } },
+    yAxis: {
+      type: "value",
+      ...axisCommon(theme),
+      axisLine: { show: false },
+      axisLabel: { color: theme.muted, fontSize: 11, formatter: (v: number) => formatTick(v, input.locale) },
+    },
     series: input.bars.map((s, i) => ({
       type: "bar" as const,
       name: s.label,

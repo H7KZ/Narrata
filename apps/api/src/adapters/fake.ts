@@ -220,6 +220,32 @@ export function fakePorts(opts: FakeOptions) {
           contentType: "application/octet-stream",
         });
       },
+      dashboard() {
+        return Promise.resolve({
+          kpis: [{ label: "Řádků celkem", value: 1205, format: "int" as const }],
+          trends: [
+            {
+              table: "objednavky",
+              dateColumn: "date",
+              metric: "počet záznamů",
+              points: [
+                { week: "2025-01-06", value: 70 },
+                { week: "2025-01-13", value: 49 },
+              ],
+            },
+          ],
+          heatmap: {
+            table: "objednavky",
+            keyColumn: "prodejna_id",
+            metric: "počet záznamů",
+            cells: [
+              { row: "STO-001", col: "2025-01", value: 3 },
+              { row: "STO-002", col: "2025-02", value: 9 },
+            ],
+          },
+          breakdowns: [],
+        });
+      },
       score(_dbPath, report) {
         return Promise.resolve({ report, score: { recall: 1, precision: 1, matched: [] } });
       },

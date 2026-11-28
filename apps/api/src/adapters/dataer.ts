@@ -1,5 +1,6 @@
 /** Analytics adapter: DuckDB store, Parquet packing, evidence, compare, detective, preview, export. */
 import {
+  buildDashboard,
   compareRuns,
   dailySeries,
   detective,
@@ -30,6 +31,7 @@ export function dataerPort(llmFor: LlmFactory): Ports["dataer"] {
         series: await dailySeries(sandbox),
       })),
     compare: (dbPathA, dbPathB) => compareRuns(dbPathA, dbPathB),
+    dashboard: (dbPath) => withSandbox(dbPath, buildDashboard),
     score: async (dbPath, report) => ({
       report,
       score: scoreFindings(report.findings, await readTruthPoints(dbPath)),

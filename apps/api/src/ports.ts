@@ -10,6 +10,7 @@ import type { Expectation, MetricDiff, TableInfo, TablePreview } from "@narrata/
 import type { RunResult } from "@narrata/schema/run";
 import type { Scenario } from "@narrata/schema/scenario";
 import type { DatasetEvidence, DetectiveResult, SessionInput } from "@narrata/schema/api";
+import type { DashboardData } from "@narrata/schema/dashboard";
 import type { JobLlm } from "./credentials";
 
 export const EXPORT_FORMATS = ["xlsx", "csv", "parquet", "duckdb"] as const;
@@ -56,6 +57,8 @@ export interface Ports {
     evidence(dbPath: string, expectations: Expectation[]): Promise<DatasetEvidence>;
     compare(dbPathA: string, dbPathB: string): Promise<MetricDiff[]>;
     detective(dbPath: string, opts: JobOptions): Promise<DetectiveResult>;
+    /** Automatic dashboard data (observed tables only, read-only sandbox, no LLM). */
+    dashboard(dbPath: string): Promise<DashboardData>;
     /** Scores a detective report written elsewhere (gallery cases) against the dataset's truth. */
     score(dbPath: string, report: DetectiveResult["report"]): Promise<DetectiveResult>;
     /** Observed tables with row counts (Data view, dataset totals). Read-only. */

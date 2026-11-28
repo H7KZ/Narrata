@@ -73,6 +73,7 @@ export interface DatasetsTable {
   scenario: Json;
   evidence: Json;
   detective: Json | null;
+  dashboard: Json | null;
   created_at: Generated<Timestamp>;
 }
 
