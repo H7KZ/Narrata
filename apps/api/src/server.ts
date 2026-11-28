@@ -12,7 +12,13 @@ const listener = createListener(cfg.databaseUrl, (m) => {
   console.error(`[api] ${m}`);
 });
 const hub = createEventHub(listener);
-const app = createApp(cfg, { orchestrator: rt.orchestrator, hub, db: rt.handle.db, log: cfg.env !== "test" });
+const app = createApp(cfg, {
+  orchestrator: rt.orchestrator,
+  teaching: rt.teaching,
+  hub,
+  db: rt.handle.db,
+  log: cfg.env !== "test",
+});
 if (cfg.fake.length) console.log(`API_FAKE: fake ${cfg.fake.join(", ")}`);
 
 const server = serve({ fetch: app.fetch, port: cfg.port }, (info) => {

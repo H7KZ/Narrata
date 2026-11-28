@@ -14,13 +14,16 @@ import type { Db } from "./db/client";
 import { clientIdentity, rateLimit } from "./http/client";
 import type { EventHub } from "./http/eventHub";
 import type { Orchestrator } from "./orchestrator";
+import { assignmentRoutes } from "./routes/assignments";
 import { scenarioRoutes } from "./routes/scenarios";
+import type { Teaching } from "./teaching";
 import { sessionRoutes } from "./routes/sessions";
 
 export const API_VERSION = "1.0.0";
 
 export interface AppDeps {
   orchestrator: Orchestrator;
+  teaching: Teaching;
   hub: EventHub;
   db: Db;
   log?: boolean;
@@ -45,6 +48,9 @@ export function createApp(cfg: ApiConfig, deps: AppDeps) {
   const jobLimit = rateLimit({ bucket: "jobs", limit: cfg.jobRateLimitPerHour, windowMs: 3_600_000 });
   app.on("POST", ["/sessions", "/sessions/:id/commands"], jobLimit);
   app.on("PUT", "/sessions/:id/artifacts/:name", jobLimit);
+  app.use("/assignments/*", rateLimit({ bucket: "all", limit: cfg.rateLimitPerMin, windowMs: 60_000 }));
+  // creating assignments and submitting answers: bounded per client like job starts
+  app.on("POST", ["/assignments", "/assignments/:id/submissions"], jobLimit);
 
   const routes = app
     .get("/health", (c) => c.json({ status: "ok", version: cfg.version } satisfies Health))
@@ -59,6 +65,7 @@ export function createApp(cfg: ApiConfig, deps: AppDeps) {
     })
     .get("/gallery", async (c) => c.json({ items: await deps.orchestrator.gallery() }))
     .route("/scenarios", scenarioRoutes(cfg))
+    .route("/assignments", assignmentRoutes(deps.teaching))
     .route("/sessions", sessionRoutes(deps.orchestrator, deps.hub, { allowEnvKeys: cfg.allowEnvKeys }));
 
   app.notFound((c) => c.json({ error: "Not found" }, 404));

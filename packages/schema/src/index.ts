@@ -6,3 +6,4 @@ export * from "./detective";
 export * from "./api";
 export * from "./limits";
 export * from "./dashboard";
+export * from "./teaching";

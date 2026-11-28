@@ -108,6 +108,32 @@ CREATE TABLE llm_cache (
 CREATE INDEX llm_cache_created_idx ON llm_cache (created_at);
 `;
 
+const TEACHING = `
+CREATE TABLE assignments (
+  id uuid PRIMARY KEY,
+  session_id uuid NOT NULL,
+  dataset_id text NOT NULL,
+  title text NOT NULL,
+  brief text NOT NULL,
+  show_score boolean NOT NULL DEFAULT true,
+  reveal_at date,
+  revealed boolean NOT NULL DEFAULT false,
+  manage_hash text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  FOREIGN KEY (session_id, dataset_id) REFERENCES datasets (session_id, id) ON DELETE CASCADE
+);
+
+CREATE TABLE submissions (
+  id uuid PRIMARY KEY,
+  assignment_id uuid NOT NULL REFERENCES assignments (id) ON DELETE CASCADE,
+  name text NOT NULL,
+  findings jsonb NOT NULL,
+  score jsonb NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX submissions_assignment_idx ON submissions (assignment_id, created_at);
+`;
+
 const migrations: Record<string, Migration> = {
   "0001_init": {
     async up(db: Kysely<unknown>) {
@@ -117,6 +143,11 @@ const migrations: Record<string, Migration> = {
   "0002_dataset_dashboard": {
     async up(db: Kysely<unknown>) {
       await sql`ALTER TABLE datasets ADD COLUMN IF NOT EXISTS dashboard jsonb`.execute(db);
+    },
+  },
+  "0003_teaching": {
+    async up(db: Kysely<unknown>) {
+      await sql.raw(TEACHING).execute(db);
     },
   },
 };

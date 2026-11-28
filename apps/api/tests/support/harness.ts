@@ -85,7 +85,7 @@ export async function harness(
           heartbeatMs: opts.heartbeatMs ?? 40,
           staleMs: opts.staleMs ?? 60_000,
         });
-  const app = createApp(cfg, { orchestrator: rt.orchestrator, hub, db: rt.handle.db });
+  const app = createApp(cfg, { orchestrator: rt.orchestrator, teaching: rt.teaching, hub, db: rt.handle.db });
 
   return {
     cfg,

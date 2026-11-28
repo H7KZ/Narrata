@@ -102,7 +102,31 @@ export interface LlmCacheTable {
   created_at: Generated<Timestamp>;
 }
 
+export interface AssignmentsTable {
+  id: string;
+  session_id: string;
+  dataset_id: string;
+  title: string;
+  brief: string;
+  show_score: Generated<boolean>;
+  reveal_at: ColumnType<string | null, string | null | undefined, string | null>;
+  revealed: Generated<boolean>;
+  manage_hash: string;
+  created_at: Generated<Timestamp>;
+}
+
+export interface SubmissionsTable {
+  id: string;
+  assignment_id: string;
+  name: string;
+  findings: Json;
+  score: Json;
+  created_at: Generated<Timestamp>;
+}
+
 export interface DB {
+  assignments: AssignmentsTable;
+  submissions: SubmissionsTable;
   sessions: SessionsTable;
   session_events: SessionEventsTable;
   session_files: SessionFilesTable;
