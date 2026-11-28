@@ -140,7 +140,7 @@ export const Fields = z.record(z.string(), FieldGen);
 // ---------- Entities, curves, flows ----------
 export const EntityDef = z.object({
   name: Ident.describe("entity name = table name"),
-  count: z.number().int().positive(),
+  count: z.number().int().positive().max(LIMITS.rows),
   idPrefix: z.string().regex(/^[A-Z][A-Z0-9]*$/, { error: "idPrefix must be uppercase, e.g. SUP" }),
   fields: Fields,
   visibility: Visibility.optional(),

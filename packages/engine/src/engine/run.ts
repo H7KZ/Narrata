@@ -16,7 +16,8 @@ import type { RunResult } from "@narrata/schema/run";
 import type { ProcessDef, Scenario } from "@narrata/schema/scenario";
 import { topoSort } from "../compiler/dag";
 import { toDay } from "./days";
-import { EntityStore } from "./entities";
+import { RowBudget } from "./budget";
+import { EntityStore, scaledCount } from "./entities";
 import { EngineError } from "./errors";
 import { FlowStore } from "./flows";
 import { createNoise } from "./noise";
@@ -84,19 +85,19 @@ export function runScenario(scenario: Scenario, opts: RunOptions = {}): RunResul
     flows,
   };
 
+  // the budget is taken before anything is allocated: an oversized scenario fails before it fills memory
+  const budget = new RowBudget();
+  budget.take(
+    scenario.entities.reduce((n, def) => n + scaledCount(def.count, scale), 0),
+    "entities",
+  );
   scenario.entities.forEach((def, i) => {
     entities.generate(def, i, rt);
   });
   flows.init(scenario.flows, rt);
 
-  const entityRows = entities.toTables().reduce((n, t) => n + t.rows.length, 0);
-  if (entityRows > LIMITS.rows)
-    throw new EngineError(
-      "entities",
-      `Entities alone exceed ${String(LIMITS.rows)} rows; lower their counts.`,
-    );
   // runners are built in topo order so every source subscribes before records flow
-  const bus = new Bus(LIMITS.rows - entityRows);
+  const bus = new Bus(budget);
   const indexOf = new Map(scenario.processes.map((p, i) => [p.id, i]));
   const runners = topo.order.map((id) => {
     const index = indexOf.get(id) ?? -1;
@@ -106,7 +107,7 @@ export function runScenario(scenario: Scenario, opts: RunOptions = {}): RunResul
   for (let day = rt.start; day <= rt.end; day++) {
     flows.applyDue(day);
     for (const r of runners) r.run.step(day);
-    flows.snapshot(day);
+    flows.snapshot(day, budget);
   }
 
   const noise = createNoise(scenario.noise, seed, bus.dayOf);

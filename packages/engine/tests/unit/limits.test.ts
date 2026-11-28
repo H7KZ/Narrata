@@ -31,3 +31,39 @@ describe("resource limits", () => {
     expect(res.ok).toBe(false);
   });
 });
+
+describe("row budget covers every producer", () => {
+  it("fails before generating entities whose scaled count exceeds the limit", () => {
+    const s = mini({
+      entities: [{ name: "store", count: 1_000_000, idPrefix: "STO", fields: { id: { gen: "id" } } }],
+      meta: { scale: 3 },
+    });
+    expect(() => runScenario(s)).toThrow(/more than 2000000 rows/);
+  });
+
+  it("counts flow snapshot rows", () => {
+    const s = mini({
+      entities: [{ name: "store", count: 2000, idPrefix: "STO", fields: { id: { gen: "id" } } }],
+      processes: [
+        {
+          type: "arrival",
+          id: "visit",
+          table: "visit",
+          per: ["store"],
+          rate: 0,
+          fields: { id: { gen: "id" } },
+        },
+      ],
+      flows: [
+        {
+          id: "stock",
+          keys: ["store"],
+          initial: { gen: "const", value: 1 },
+          snapshot: { table: "stock_daily" },
+        },
+      ],
+      meta: { start: "2023-01-01", end: "2025-12-31" },
+    });
+    expect(() => runScenario(s)).toThrow(/more than 2000000 rows/);
+  });
+});

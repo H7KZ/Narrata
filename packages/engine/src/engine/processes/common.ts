@@ -1,6 +1,5 @@
 /** Shared machinery of process runners: output tables, ids, effects, source subscriptions. */
-import { LIMITS } from "@narrata/schema/limits";
-import { EngineError } from "../errors";
+import { RowBudget } from "../budget";
 import type { GeneratedTable, Row } from "@narrata/schema/run";
 import type { Effect, Outcome, Visibility } from "@narrata/schema/scenario";
 import { resolve, toDayIndex, toNumber } from "../context";
@@ -21,21 +20,16 @@ export class Bus {
   private readonly listeners = new Map<string, Listener[]>();
   /** Day each process record was emitted on (every process record goes through `emit`). */
   readonly dayOf = new WeakMap<Row, number>();
-  private emitted = 0;
 
-  /** `maxRecords`: process records the run may emit before it fails (LIMITS.rows minus entity rows). */
-  constructor(private readonly maxRecords = Number.POSITIVE_INFINITY) {}
+  /** Every emitted record takes one row from `budget` (shared with entities and flow snapshots). */
+  constructor(private readonly budget = new RowBudget(Number.POSITIVE_INFINITY)) {}
 
   subscribe(ref: string, fn: Listener): void {
     this.listeners.set(ref, [...(this.listeners.get(ref) ?? []), fn]);
   }
 
   emit(ref: string, record: Row, day: number): void {
-    if (++this.emitted > this.maxRecords)
-      throw new EngineError(
-        "meta.scale",
-        `The scenario generates more than ${String(LIMITS.rows)} rows. Lower meta.scale, arrival rates or the period.`,
-      );
+    this.budget.take(1, "processes");
     this.dayOf.set(record, day);
     for (const fn of this.listeners.get(ref) ?? []) fn(record, day);
   }

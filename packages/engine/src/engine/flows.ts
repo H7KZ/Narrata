@@ -2,6 +2,8 @@
  * Stateful quantities (e.g. stock per [store, product]). Effects apply immediately or at the start of
  * their `on` day; `min` is enforced after every change. Optional end-of-day snapshot table.
  */
+import { LIMITS } from "@narrata/schema/limits";
+import type { RowBudget } from "./budget";
 import type { Cell, GeneratedTable, Row } from "@narrata/schema/run";
 import type { FlowDef } from "@narrata/schema/scenario";
 import { toNumber } from "./context";
@@ -44,7 +46,15 @@ export class FlowStore implements FlowAccess {
           );
         },
       };
-      const combos = cartesian(def.keys.map((k, j) => rt.entities.ids(k, `${at}.keys[${j}]`)));
+      const keyIds = def.keys.map((k, j) => rt.entities.ids(k, `${at}.keys[${j}]`));
+      // checked before the cartesian product is built: store x product x customer can be huge
+      const comboCount = keyIds.reduce((n, ids) => n * ids.length, 1);
+      if (comboCount > LIMITS.rows)
+        throw new EngineError(
+          `${at}.keys`,
+          `Flow "${def.id}" has ${String(comboCount)} key combinations; at most ${String(LIMITS.rows)} are allowed. Use fewer keys.`,
+        );
+      const combos = cartesian(keyIds);
       const levels = new Map<string, number>();
       for (const ids of combos) {
         const key = Object.fromEntries(def.keys.map((k, j) => [k, ids[j] ?? ""]));
@@ -95,10 +105,11 @@ export class FlowStore implements FlowAccess {
   }
 
   /** End-of-day snapshot rows for flows with `snapshot`. */
-  snapshot(day: number): void {
+  snapshot(day: number, budget?: RowBudget): void {
     const date = fromDay(day);
     for (const state of this.flows.values()) {
       if (!state.def.snapshot) continue;
+      budget?.take(state.combos.length, `flows[${String(state.index)}].snapshot`);
       for (const ids of state.combos) {
         const row: Row = { date };
         state.def.keys.forEach((k, j) => {
