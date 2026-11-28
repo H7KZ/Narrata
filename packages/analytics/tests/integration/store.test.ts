@@ -145,6 +145,40 @@ describe("sandbox (security boundary for evidence and detective)", () => {
     }
   });
 
+  it("maxRows streams only the requested rows of a huge result", async () => {
+    const sb = await openSandbox(sandboxPath);
+    try {
+      const rows = await sb.query("SELECT range AS n FROM range(1000000000000)", { maxRows: 5 });
+      expect(rows).toHaveLength(5);
+    } finally {
+      sb.close();
+    }
+  });
+
+  it("interrupts a statement that runs past its time limit", async () => {
+    const sb = await openSandbox(sandboxPath);
+    try {
+      await expect(
+        sb.query("SELECT count(*) FROM range(100000000000) a", { timeoutMs: 200 }),
+      ).rejects.toThrow(/longer than 200 ms/);
+      // the connection stays usable afterwards
+      expect(await sb.query("SELECT 1 AS one")).toEqual([{ one: 1 }]);
+    } finally {
+      sb.close();
+    }
+  });
+
+  it("caps sandbox memory and keeps the limit locked", async () => {
+    const sb = await openSandbox(sandboxPath);
+    try {
+      const [row] = await sb.query("SELECT current_setting('memory_limit') AS m");
+      expect(String(row?.m)).toMatch(/^(512\.0 MiB|488\.2 MiB|512MB|5\d\d)/);
+      await expect(sb.query("SET memory_limit = '64GB'")).rejects.toThrow();
+    } finally {
+      sb.close();
+    }
+  });
+
   it("detective tool limits rows and returns errors as data", async () => {
     const sb = await openSandbox(sandboxPath);
     try {

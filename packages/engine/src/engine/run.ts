@@ -11,6 +11,7 @@
  * Every entity, flow and process draws from its own stream hash(seed, id), so editing one process
  * never reshuffles another (SPEC §2 rule 3).
  */
+import { LIMITS } from "@narrata/schema/limits";
 import type { RunResult } from "@narrata/schema/run";
 import type { ProcessDef, Scenario } from "@narrata/schema/scenario";
 import { topoSort } from "../compiler/dag";
@@ -88,8 +89,14 @@ export function runScenario(scenario: Scenario, opts: RunOptions = {}): RunResul
   });
   flows.init(scenario.flows, rt);
 
+  const entityRows = entities.toTables().reduce((n, t) => n + t.rows.length, 0);
+  if (entityRows > LIMITS.rows)
+    throw new EngineError(
+      "entities",
+      `Entities alone exceed ${String(LIMITS.rows)} rows; lower their counts.`,
+    );
   // runners are built in topo order so every source subscribes before records flow
-  const bus = new Bus();
+  const bus = new Bus(LIMITS.rows - entityRows);
   const indexOf = new Map(scenario.processes.map((p, i) => [p.id, i]));
   const runners = topo.order.map((id) => {
     const index = indexOf.get(id) ?? -1;
@@ -103,15 +110,24 @@ export function runScenario(scenario: Scenario, opts: RunOptions = {}): RunResul
   }
 
   const noise = createNoise(scenario.noise, seed, bus.dayOf);
+  const processTables = [...runners].sort((a, b) => a.index - b.index).flatMap((r) => r.run.tables());
+  const snapshotTables = flows.toTables();
+  const tableNames = new Set([
+    ...scenario.entities.map((e) => e.name),
+    ...processTables.map((t) => t.name),
+    ...snapshotTables.map((t) => t.name),
+  ]);
+  if (tableNames.size > LIMITS.tables)
+    throw new EngineError(
+      "processes",
+      `The scenario produces ${String(tableNames.size)} tables; at most ${String(LIMITS.tables)} are allowed.`,
+    );
   return {
     // declaration order: entities, processes, snapshots
     tables: [
       ...entities.toTables().map((t) => noise(t, false)),
-      ...[...runners]
-        .sort((a, b) => a.index - b.index)
-        .flatMap((r) => r.run.tables())
-        .map((t) => noise(t, true)),
-      ...flows.toTables().map((t) => noise(t, false)),
+      ...processTables.map((t) => noise(t, true)),
+      ...snapshotTables.map((t) => noise(t, false)),
     ],
     meta: {
       scenarioId: scenario.meta.id,

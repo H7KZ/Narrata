@@ -11,24 +11,59 @@ import { DuckDBInstance, type DuckDBConnection } from "@duckdb/node-api";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { LIMITS } from "@narrata/schema/limits";
 import type { GeneratedTable, Row, RunResult } from "@narrata/schema/run";
 
 export interface Store {
   conn: DuckDBConnection;
-  /** Runs SQL and returns rows as JSON-safe objects; `maxRows` truncates the result. */
-  query(sql: string, opts?: { maxRows?: number }): Promise<Row[]>;
+  /**
+   * Runs SQL and returns rows as JSON-safe objects. `maxRows` streams only that many rows (a huge
+   * result is never materialized); `timeoutMs` interrupts a statement that runs longer.
+   */
+  query(sql: string, opts?: { maxRows?: number; timeoutMs?: number }): Promise<Row[]>;
   close(): void;
 }
 
-async function open(path: string, config: Record<string, string>): Promise<Store> {
+/** A statement ran past its time limit and was interrupted. */
+export class QueryTimeout extends Error {
+  constructor(ms: number) {
+    super(`The query ran longer than ${String(ms)} ms and was stopped.`);
+    this.name = "QueryTimeout";
+  }
+}
+
+async function open(
+  path: string,
+  config: Record<string, string>,
+  defaults: { timeoutMs?: number } = {},
+): Promise<Store> {
   const instance = await DuckDBInstance.create(path, config);
   const conn = await instance.connect();
   return {
     conn,
     async query(sql, opts = {}) {
-      const reader = await conn.runAndReadAll(sql);
-      const rows = reader.getRowObjectsJson() as Row[];
-      return opts.maxRows === undefined ? rows : rows.slice(0, opts.maxRows);
+      const ms = opts.timeoutMs ?? defaults.timeoutMs;
+      const state = { timedOut: false };
+      const timer =
+        ms === undefined
+          ? undefined
+          : setTimeout(() => {
+              state.timedOut = true;
+              conn.interrupt();
+            }, ms);
+      try {
+        const reader =
+          opts.maxRows === undefined
+            ? await conn.runAndReadAll(sql)
+            : await conn.streamAndReadUntil(sql, opts.maxRows);
+        const rows = reader.getRowObjectsJson() as Row[];
+        return opts.maxRows === undefined ? rows : rows.slice(0, opts.maxRows);
+      } catch (err) {
+        if (state.timedOut && ms !== undefined) throw new QueryTimeout(ms);
+        throw err;
+      } finally {
+        clearTimeout(timer);
+      }
     },
     close() {
       conn.closeSync();
@@ -48,12 +83,17 @@ export async function openStore(path: string, opts: { readOnly?: boolean } = {})
  * threads; the detective's next prompt contains those rows, so a varying order broke the offline replay.
  */
 export function openSandbox(path: string): Promise<Store> {
-  return open(path, {
-    access_mode: "READ_ONLY",
-    enable_external_access: "false",
-    threads: "1",
-    lock_configuration: "true",
-  });
+  return open(
+    path,
+    {
+      access_mode: "READ_ONLY",
+      enable_external_access: "false",
+      threads: "1",
+      memory_limit: LIMITS.sqlMemory,
+      lock_configuration: "true",
+    },
+    { timeoutMs: LIMITS.sqlTimeoutMs },
+  );
 }
 
 const quoteIdent = (name: string) => `"${name.replaceAll('"', '""')}"`;

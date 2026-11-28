@@ -3,7 +3,7 @@
  * key stays out of every export). CSV and Parquet are written by DuckDB and zipped; xlsx is built
  * here (one sheet per table); "duckdb" is the sandbox copy.
  */
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { exportSandbox, openStore, type Store } from "../store/duckdb";
 import { isNumericType, mainTables, quoteIdent } from "../store/columns";
@@ -26,6 +26,20 @@ const DONE: Record<ExportFormat, Omit<ExportResult, "file">> = {
 };
 
 const quoteLiteral = (value: string) => `'${value.replaceAll("'", "''")}'`;
+
+/**
+ * CSV formula injection: a text cell starting with = + - @ (or tab / CR) is run as a formula by
+ * spreadsheet apps. Such cells get a leading apostrophe (OWASP recommendation); numbers stay numbers.
+ */
+export function csvSafeColumns(columns: readonly { name: string; type: string }[]): string {
+  return columns
+    .map((c) => {
+      const col = quoteIdent(c.name);
+      if (!/^(VARCHAR|TEXT|STRING)/i.test(c.type)) return col;
+      return `CASE WHEN regexp_matches(${col}, '^[=+@\\t\\r-]') THEN '''' || ${col} ELSE ${col} END AS ${col}`;
+    })
+    .join(", ");
+}
 
 async function withStore<T>(dbPath: string, fn: (s: Store) => Promise<T>): Promise<T> {
   const store = await openStore(dbPath, { readOnly: true });
@@ -72,20 +86,25 @@ export async function exportDataset(
     };
   }
   const ext = format === "csv" ? "csv" : "parquet";
-  const tmp = join(outDir, `${ext}-parts`);
-  rmSync(tmp, { recursive: true, force: true });
-  mkdirSync(tmp, { recursive: true });
-  const names = await withStore(dbPath, async (s) => {
-    const tables = await mainTables(s);
-    for (const t of tables) {
-      const target = quoteLiteral(join(tmp, `${t.table}.${ext}`).replaceAll("\\", "/"));
-      const opts = format === "csv" ? "(HEADER, DELIMITER ',')" : "(FORMAT parquet)";
-      await s.conn.run(`COPY (SELECT * FROM main.${quoteIdent(t.table)}) TO ${target} ${opts}`);
-    }
-    return tables.map((t) => `${t.table}.${ext}`);
-  });
-  const file = join(outDir, `dataset-${ext}.zip`);
-  writeFileSync(file, zip(names.map((name) => ({ name, data: readFileSync(join(tmp, name)) }))));
-  rmSync(tmp, { recursive: true, force: true });
-  return { file, filename: `dataset-${ext}.zip`, contentType: "application/zip" };
+  // a private parts dir per call: two concurrent exports of one dataset must not share files
+  const tmp = mkdtempSync(join(outDir, `${ext}-parts-`));
+  try {
+    const names = await withStore(dbPath, async (s) => {
+      const tables = await mainTables(s);
+      for (const t of tables) {
+        const target = quoteLiteral(join(tmp, `${t.table}.${ext}`).replaceAll("\\", "/"));
+        const opts = format === "csv" ? "(HEADER, DELIMITER ',')" : "(FORMAT parquet)";
+        const select = format === "csv" ? csvSafeColumns(t.columns) : "*";
+        await s.conn.run(`COPY (SELECT ${select} FROM main.${quoteIdent(t.table)}) TO ${target} ${opts}`);
+      }
+      return tables.map((t) => `${t.table}.${ext}`);
+    });
+    const file = join(outDir, `dataset-${ext}.zip`);
+    const part = `${file}.${String(process.pid)}-${String(Date.now())}.tmp`;
+    writeFileSync(part, zip(names.map((name) => ({ name, data: readFileSync(join(tmp, name)) }))));
+    renameSync(part, file);
+    return { file, filename: `dataset-${ext}.zip`, contentType: "application/zip" };
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
 }

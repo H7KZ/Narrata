@@ -1,0 +1,33 @@
+import { describe, expect, it } from "vitest";
+import { LIMITS } from "@narrata/schema/limits";
+import { compileScenario } from "../../src/compiler/validate";
+import { runScenario } from "../../src/engine/run";
+import { BASE, mini } from "../support/scenarios";
+
+describe("resource limits", () => {
+  it("the compiler rejects a period longer than three years and says how long it may be", () => {
+    const res = compileScenario({ ...BASE, meta: { ...BASE.meta, start: "2020-01-01", end: "2023-12-31" } });
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      const err = res.errors.find((e) => e.path === "meta.end");
+      expect(err?.message).toContain(String(LIMITS.periodDays));
+    }
+  });
+
+  it("a three-year period is fine", () => {
+    expect(() => mini({ meta: { start: "2023-01-01", end: "2025-12-31" } })).not.toThrow();
+  });
+
+  it("the engine stops a run that would exceed the row limit instead of exhausting memory", () => {
+    const s = mini({
+      entities: [{ name: "store", count: 2000, idPrefix: "STO", fields: { id: { gen: "id" } } }],
+      meta: { start: "2023-01-01", end: "2025-12-31" },
+    });
+    expect(() => runScenario(s)).toThrow(/more than 2000000 rows/);
+  });
+
+  it("scale above the limit is rejected by the contract", () => {
+    const res = compileScenario({ ...BASE, meta: { ...BASE.meta, scale: LIMITS.scale + 1 } });
+    expect(res.ok).toBe(false);
+  });
+});

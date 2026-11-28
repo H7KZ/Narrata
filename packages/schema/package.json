@@ -11,7 +11,8 @@
     "./api": "./src/api.ts",
     "./evidence": "./src/evidence.ts",
     "./run": "./src/run.ts",
-    "./demo": "./src/demo.ts"
+    "./demo": "./src/demo.ts",
+    "./limits": "./src/limits.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

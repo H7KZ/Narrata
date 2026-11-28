@@ -6,6 +6,7 @@
  */
 import { Scenario, type CurveDef, type ProcessDef } from "@narrata/schema/scenario";
 import type { CompileError } from "@narrata/schema/api";
+import { LIMITS } from "@narrata/schema/limits";
 import { sourceProcessId, topoSort } from "./dag";
 import { checkStoryRefs } from "./story";
 import { evaluateCurve } from "../engine/curves";
@@ -471,6 +472,11 @@ export function compileScenario(raw: unknown): CompileResult {
   const inRange = (d: string) => d >= s.meta.start && d <= s.meta.end;
   const range = `${s.meta.start}..${s.meta.end}`;
   if (s.meta.start > s.meta.end) err("meta.end", "meta.end must be on or after meta.start.");
+  else if (daysBetween(s.meta.start, s.meta.end) + 1 > LIMITS.periodDays)
+    err(
+      "meta.end",
+      `The period ${s.meta.start}..${s.meta.end} is longer than ${String(LIMITS.periodDays)} days (3 years); shorten it.`,
+    );
   s.curves.forEach((c, i) => {
     if (c.clamp && c.clamp[0] > c.clamp[1])
       err(`curves[${i}].clamp`, "clamp must be [min, max] with min <= max.");

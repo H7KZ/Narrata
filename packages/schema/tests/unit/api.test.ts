@@ -39,3 +39,18 @@ describe("Session contract (@narrata/schema/api)", () => {
     expect(barrel.CascadeEvent).toBe(CascadeEvent);
   });
 });
+
+describe("input limits", () => {
+  it("rejects a story longer than LIMITS.storyChars and trims whitespace", async () => {
+    const { SessionInput } = await import("../../src/api");
+    const { LIMITS } = await import("../../src/limits");
+    expect(SessionInput.safeParse({ story: "x".repeat(LIMITS.storyChars + 1), company: "c" }).success).toBe(
+      false,
+    );
+    expect(SessionInput.parse({ story: "  příběh  ", company: " firma " })).toEqual({
+      story: "příběh",
+      company: "firma",
+    });
+    expect(SessionInput.safeParse({ story: "   ", company: "c" }).success).toBe(false);
+  });
+});

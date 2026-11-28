@@ -1,0 +1,82 @@
+# ==============================================================================
+# Workflow: Verify (reusable)
+# Description: Single source of truth for repository verification: format,
+#              dependency boundaries, lint, typecheck, every test suite (unit,
+#              integration, property, golden; LLM offline) and the build.
+#              Called by verify.yml (pull requests, pushes to main) and by
+#              deploy.yml, which gates every build and deploy job on it.
+# Trigger: workflow_call only
+# Required Secrets: none (RUNNER_TOKEN optional, picks an idle self-hosted runner)
+# ==============================================================================
+
+name: Verify (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      source_commit:
+        description: Resolved source SHA (empty = caller source)
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  runner:
+    name: Pick runner
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      labels: ${{ steps.pick.outputs.labels }}
+    steps:
+      - id: pick
+        env:
+          GH_TOKEN: ${{ secrets.RUNNER_TOKEN }}
+          IS_FORK: ${{ github.event.pull_request.head.repo.fork == true }}
+        run: |
+          labels='["ubuntu-latest"]'
+          if [ -n "$GH_TOKEN" ] && [ "$IS_FORK" != "true" ]; then
+            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runners?per_page=100" \
+              --jq '[.runners[] | select(.status == "online" and .busy == false and ([.labels[].name] | index("self-hosted")))] | length' 2>/dev/null || echo 0)
+            if [ "${n:-0}" -gt 0 ]; then
+              labels='["self-hosted","Linux","X64","hetzner"]'
+            fi
+          fi
+          echo "labels=$labels" >> "$GITHUB_OUTPUT"
+          echo "Runner: $labels"
+
+  verify:
+    name: Verify Code
+    needs: runner
+    runs-on: ${{ fromJSON(needs.runner.outputs.labels) }}
+    timeout-minutes: 25
+    env:
+      LLM_OFFLINE: "1"
+      CI: "true"
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.source_commit || github.sha }}
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install Dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint Shell Scripts
+        run: |
+          files=$(git ls-files '*.sh')
+          if [ -n "$files" ]; then shellcheck -x -P SCRIPTDIR $files; fi
+
+      - name: Verify
+        run: pnpm verify

@@ -1,4 +1,5 @@
 /** REST API request/response shapes shared by apps/api and apps/web. */
+import { LIMITS } from "./limits";
 import { z } from "zod";
 import { ArtifactName, CascadeEvent } from "./artifacts";
 import { DetectiveReport, DetectiveScore } from "./detective";
@@ -36,7 +37,10 @@ export const SessionStatus = z.enum([
 ]);
 export type SessionStatus = z.infer<typeof SessionStatus>;
 
-export const SessionInput = z.object({ story: z.string().min(1), company: z.string().min(1) });
+export const SessionInput = z.object({
+  story: z.string().trim().min(1).max(LIMITS.storyChars),
+  company: z.string().trim().min(1).max(LIMITS.companyChars),
+});
 export type SessionInput = z.infer<typeof SessionInput>;
 
 export const DatasetInfo = z.object({
@@ -87,7 +91,11 @@ export type GenerationSettings = z.infer<typeof GenerationSettings>;
 export const SessionCommand = z.discriminatedUnion("type", [
   z.object({ type: z.literal("approve"), settings: GenerationSettings.optional() }),
   z.object({ type: z.literal("edit_artifact"), name: ArtifactName, value: z.unknown() }),
-  z.object({ type: z.literal("what_if"), question: z.string().min(1), from: z.string() }),
+  z.object({
+    type: z.literal("what_if"),
+    question: z.string().trim().min(1).max(LIMITS.questionChars),
+    from: z.string(),
+  }),
   z.object({ type: z.literal("edit_scenario"), from: z.string(), scenario: z.unknown() }),
   z.object({ type: z.literal("detect"), datasetId: z.string() }),
   z.object({ type: z.literal("cancel") }),

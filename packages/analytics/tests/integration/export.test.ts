@@ -17,6 +17,7 @@ const run: RunResult = {
       rows: [
         { id: "s1", date: "2025-01-01", store_id: 1, amount: 100, note: 'a "quoted" <b>&' },
         { id: "s2", date: "2025-01-02", store_id: 2, amount: 50.5, note: null },
+        { id: "s3", date: "2025-01-03", store_id: 1, amount: -7, note: '=HYPERLINK("http://x")' },
       ],
     },
     { name: "store", visibility: "observed", rows: [{ id: 1 }, { id: 2 }] },
@@ -62,6 +63,21 @@ describe("exportDataset", () => {
     const csv = files.get("sale.csv")?.toString("utf8") ?? "";
     expect(csv.split("\n")[0]).toContain("id");
     expect(csv).toContain("s2");
+  });
+
+  it("csv: text cells that start like a formula are neutralized, negative numbers are not", async () => {
+    const res = await exportDataset(db, "csv", join(dir, "out"));
+    const csv = unzip(readFileSync(res.file)).get("sale.csv")?.toString("utf8") ?? "";
+    const row = csv.split("\n").find((l) => l.startsWith("s3")) ?? "";
+    expect(row).toContain("'=HYPERLINK");
+    expect(row).toContain(",-7");
+  });
+
+  it("concurrent exports of one dataset do not clash", async () => {
+    const out = join(dir, "out");
+    const [a, b] = await Promise.all([exportDataset(db, "csv", out), exportDataset(db, "csv", out)]);
+    expect(unzip(readFileSync(a.file)).size).toBe(2);
+    expect(a.file).toBe(b.file);
   });
 
   it("parquet: a zip of parquet files that DuckDB reads back", async () => {
