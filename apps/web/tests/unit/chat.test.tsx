@@ -1,12 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import HomePage from "../../app/page";
 import { ChatWorkspace } from "../../components/chat/ChatWorkspace";
 import { validateComponents } from "../../lib/a2ui/catalog";
-import { createMockSource } from "../../lib/chat/mockSource";
+import { createMockSource } from "../support/mockSource";
 import { LOADING_PHRASES, phraseAt } from "../../lib/chat/phrases";
 import type { SourceEvent } from "../../lib/chat/types";
-import { loadHistory, remember } from "../../lib/history";
+import { forget, loadHistory, remember } from "../../lib/history";
 import { EXAMPLES } from "../../lib/prompt";
 
 const input = { company: EXAMPLES[0].company, story: EXAMPLES[0].story };
@@ -25,7 +24,7 @@ afterEach(() => {
 });
 
 describe("mock demo workflow", () => {
-  it("plays draft → approve → dataset → detective → what-if, all surfaces valid in the JOJO catalog", async () => {
+  it("plays draft → approve → dataset → detective → what-if, all surfaces valid in the catalog", async () => {
     const events: SourceEvent[] = [];
     const source = createMockSource(input, { speed: 0 });
     const stop = source.start((e) => events.push(e));
@@ -76,13 +75,10 @@ describe("mock demo workflow", () => {
 describe("chat workspace", () => {
   it("thread layout: thinking, story panel inline, approving generates the dataset", async () => {
     render(<ChatWorkspace source={createMockSource(input, { speed: 0 })} title={input.company} />);
-    expect(screen.getByRole("status")).toBeInTheDocument();
-    expect(screen.getByText("Demo data")).toBeInTheDocument();
     expect(await screen.findByRole("region", { name: "Návrh příběhu" })).toBeInTheDocument();
     fireEvent.click(await screen.findByRole("button", { name: "Generovat data" }));
     expect(await screen.findByRole("region", { name: "Dataset dat1" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Spustit detektiva" })).toBeInTheDocument();
-    expect(screen.getByRole("complementary", { name: "Historie chatů" })).toBeInTheDocument();
   });
 
   it("split layout puts big surfaces in canvas tabs", async () => {
@@ -101,45 +97,15 @@ describe("chat workspace", () => {
   });
 });
 
-describe("landing → chat", () => {
-  it("in demo mode the prompt box turns into the chat and the URL points at it", async () => {
-    window.history.pushState(null, "", "/?demo=1");
-    render(<HomePage />);
-    fireEvent.change(screen.getByLabelText("Firma"), { target: { value: input.company } });
-    fireEvent.change(screen.getByLabelText("Příběh"), { target: { value: input.story } });
-    fireEvent.click(screen.getByRole("button", { name: "Odeslat" }));
-    expect(await screen.findByText("Demo data")).toBeInTheDocument();
-    expect(window.location.pathname).toBe("/chat");
-    expect(window.location.search).toMatch(/demo=[a-z_]+&s=demo-/);
-    expect(loadHistory()[0]).toMatchObject({ company: input.company, demo: true });
-  });
-});
-
 describe("history and loading copy", () => {
-  it("a chat can be deleted from the sidebar, after confirmation", () => {
-    for (const id of ["s1", "s2"])
-      remember({ id, company: `Firma ${id}`, story: "P", createdAt: "2026-11-27", demo: false });
-    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValue(true);
-    render(<HomePage />);
-    const button = screen.getByRole("button", { name: "Smazat chat Firma s1", hidden: true });
-
-    fireEvent.click(button);
-    expect(loadHistory()).toHaveLength(2);
-
-    fireEvent.click(button);
-    expect(loadHistory().map((e) => e.id)).toEqual(["s2"]);
-    expect(screen.queryByText("Firma s1")).toBeNull();
-    expect(screen.getByText("Firma s2")).toBeInTheDocument();
-    confirm.mockRestore();
-  });
-
-  it("keeps newest first, dedupes by id, caps at 20", () => {
-    for (let i = 0; i < 25; i++)
-      remember({ id: `s${String(i)}`, company: "F", story: "P", createdAt: "2026-11-27", demo: false });
-    remember({ id: "s3", company: "F", story: "P", createdAt: "2026-11-27", demo: true });
+  it("keeps newest first, dedupes by id, caps at 30; forget removes one", () => {
+    for (let i = 0; i < 35; i++)
+      remember({ id: `s${String(i)}`, company: "F", story: "P", createdAt: "2026-11-27" });
+    remember({ id: "s3", company: "G", story: "P", createdAt: "2026-11-27" });
     const list = loadHistory();
-    expect(list).toHaveLength(20);
-    expect(list[0]).toMatchObject({ id: "s3", demo: true });
+    expect(list).toHaveLength(30);
+    expect(list[0]).toMatchObject({ id: "s3", company: "G" });
+    expect(forget("s3").some((e) => e.id === "s3")).toBe(false);
   });
 
   it("rotates through all phrases without repeating neighbours", () => {

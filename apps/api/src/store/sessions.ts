@@ -146,17 +146,25 @@ export function sessionRepo(db: Db) {
     },
 
     async gallery(): Promise<
-      { id: string; slug: string; input: SessionInput; datasets: number; meta: GalleryMeta | null }[]
+      {
+        id: string;
+        slug: string;
+        status: string;
+        input: SessionInput;
+        datasets: number;
+        meta: GalleryMeta | null;
+      }[]
     > {
       const rows = await db
         .selectFrom("sessions")
-        .select(["id", "gallery_slug", "input", "datasets", "gallery_meta"])
+        .select(["id", "gallery_slug", "status", "input", "datasets", "gallery_meta"])
         .where("gallery_slug", "is not", null)
         .orderBy("gallery_slug")
         .execute();
       return rows.map((r) => ({
         id: r.id,
         slug: r.gallery_slug ?? "",
+        status: r.status,
         input: SessionInput.parse(r.input),
         datasets: DatasetInfo.array().parse(r.datasets).length,
         meta: r.gallery_meta ? GalleryMeta.parse(r.gallery_meta) : null,

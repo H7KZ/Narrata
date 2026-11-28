@@ -3,6 +3,7 @@
  * replayed in the browser (demoTransport.ts). Paths are API paths ("/sessions/<id>/…").
  */
 import { apiUrl } from "../api";
+import { llmHeaders } from "../llmSettings";
 
 export interface TransportResponse {
   ok: boolean;
@@ -31,7 +32,7 @@ export const httpTransport: Transport = {
   send: (method, path, body) =>
     fetch(`${apiUrl()}${path}`, {
       method,
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...llmHeaders() },
       body: JSON.stringify(body),
     }),
   events(path, onMessage, onError) {

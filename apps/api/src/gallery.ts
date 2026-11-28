@@ -27,7 +27,10 @@ export async function seedGallery(
 ): Promise<string[]> {
   const demoDir = join(scenariosDir, "demo");
   if (!existsSync(demoDir)) return [];
-  const existing = new Map((await deps.sessions.gallery()).map((g) => [g.slug, g.meta?.hash]));
+  // a case counts as seeded only when it finished (a restart mid-seed leaves it incomplete)
+  const existing = new Map(
+    (await deps.sessions.gallery()).map((g) => [g.slug, g.status === "ready" ? g.meta?.hash : "incomplete"]),
+  );
   const seeded: string[] = [];
   for (const file of readdirSync(demoDir)
     .filter((f) => f.endsWith(".json"))

@@ -1,27 +1,58 @@
-import type { Metadata } from "next";
-import { Titillium_Web } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Bricolage_Grotesque, IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
-import { Footer } from "../components/Footer";
 import { Providers } from "./providers";
 import "./globals.css";
 import "./a2ui.css";
 import "./chat.css";
 
-const titillium = Titillium_Web({ weight: ["400", "600", "700"], subsets: ["latin", "latin-ext"] });
+const display = Bricolage_Grotesque({
+  subsets: ["latin", "latin-ext"],
+  weight: ["500", "600", "700"],
+  variable: "--font-bricolage",
+});
+const sans = IBM_Plex_Sans({
+  subsets: ["latin", "latin-ext"],
+  weight: ["400", "500", "600"],
+  variable: "--font-plex-sans",
+});
+const mono = IBM_Plex_Mono({
+  subsets: ["latin", "latin-ext"],
+  weight: ["400", "500"],
+  variable: "--font-plex-mono",
+});
 
-export const metadata: Metadata = {
-  title: "JOJO",
-  description: "Generátor propojených datasetů s příběhem zapsaným v datech",
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("meta");
+  return {
+    title: { default: t("title"), template: "%s · Narrata" },
+    description: t("description"),
+    applicationName: "Narrata",
+    icons: { icon: "/icon.svg" },
+  };
+}
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f5f6f8" },
+    { media: "(prefers-color-scheme: dark)", color: "#0e1626" },
+  ],
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const locale = await getLocale();
   return (
-    <html lang="cs">
-      <body className={`${titillium.className} flex min-h-screen flex-col bg-dots text-fis-dark antialiased`}>
-        <Providers>
-          <main className="flex flex-1 flex-col px-4">{children}</main>
-          <Footer />
-        </Providers>
+    <html
+      lang={locale}
+      suppressHydrationWarning
+      className={`${display.variable} ${sans.variable} ${mono.variable}`}
+    >
+      <body className="min-h-dvh font-sans antialiased">
+        <NextIntlClientProvider>
+          <Providers>{children}</Providers>
+        </NextIntlClientProvider>
       </body>
     </html>
   );

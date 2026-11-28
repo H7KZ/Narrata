@@ -4,10 +4,11 @@
  */
 import type { SessionInput } from "@narrata/schema/api";
 import type { Health } from "@narrata/schema/api";
+import { llmHeaders } from "./llmSettings";
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
-const OVERRIDE_KEY = "jojo.api";
+const OVERRIDE_KEY = "narrata.api";
 
 /**
  * Only a local http(s) API may be chosen at runtime: a crafted `?api=` link must never be able to
@@ -59,7 +60,7 @@ export async function createSession(input: SessionInput): Promise<CreateResult> 
   try {
     res = await fetch(`${apiUrl()}/sessions`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...llmHeaders() },
       body: JSON.stringify(input),
     });
   } catch {

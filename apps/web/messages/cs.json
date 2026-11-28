@@ -1,0 +1,164 @@
+{
+  "meta": {
+    "title": "Narrata: z příběhu firmy propojená data",
+    "description": "Narrata převede příběh firmy na propojené tabulky, ve kterých se ten příběh opravdu stal, a dokáže to. Studentský projekt FIS VŠE."
+  },
+  "nav": {
+    "studio": "Generátor",
+    "gallery": "Galerie",
+    "datasets": "Moje datasety",
+    "teaching": "Výuka",
+    "api": "API",
+    "settings": "Nastavení",
+    "newStory": "Nový příběh",
+    "openApp": "Otevřít Narratu",
+    "menu": "Menu",
+    "collapse": "Sbalit panel",
+    "expand": "Rozbalit panel"
+  },
+  "common": {
+    "affiliation": "Studentský projekt · FIS VŠE",
+    "theme": "Vzhled",
+    "light": "Světlý",
+    "dark": "Tmavý",
+    "system": "Podle systému",
+    "language": "Jazyk",
+    "loading": "Načítám…",
+    "retry": "Zkusit znovu",
+    "back": "Zpět",
+    "open": "Otevřít",
+    "delete": "Smazat",
+    "cancel": "Zrušit",
+    "save": "Uložit",
+    "datasets": "{count, plural, one {# dataset} few {# datasety} other {# datasetů}}"
+  },
+  "llm": {
+    "none": "Bez klíče: jen nahrané ukázky",
+    "using": "{provider} · {model}",
+    "setUp": "Přidat klíč"
+  },
+  "landing": {
+    "headline": "Z příběhu firmy propojené tabulky. A důkaz, že se v nich ten příběh opravdu stal.",
+    "lede": "Napíšete, co se ve firmě děje. Narrata z toho sestaví kauzální model, deterministicky vygeneruje relační data a nezávislými kontrolami ověří, že v nich příběh je.",
+    "ctaStart": "Napsat příběh",
+    "ctaGallery": "Prohlédnout galerii",
+    "heroStory": "Od března začne jeden dodavatel zpožďovat dodávky.",
+    "heroCaption": "Tržby nikdo nenastavoval. Klesly, protože chyběl sklad.",
+    "howTitle": "Jak to funguje",
+    "steps": {
+      "story": {
+        "title": "Příběh",
+        "body": "Firma a co se v ní stane, běžnou češtinou."
+      },
+      "model": {
+        "title": "Kauzální model",
+        "body": "Agenti navrhnou entity, procesy a křivky parametrů. Výsledky jako tržby se nenastavují, musí vyplynout."
+      },
+      "engine": {
+        "title": "Deterministický engine",
+        "body": "Stejný scénář a seed dají stejná data. Každý záznam nese cizí klíče ke svému zdroji."
+      },
+      "proof": {
+        "title": "Důkaz",
+        "body": "SQL hypotézy na izolované kopii dat a slepý detektiv, který příběh hledá bez nápovědy."
+      }
+    },
+    "forTitle": "Komu se hodí",
+    "audiences": {
+      "lecturers": {
+        "title": "Vyučujícím",
+        "body": "Zadání se známou odpovědí, které se dá pokaždé obměnit. Studenti dostanou data, vy klíč."
+      },
+      "students": {
+        "title": "Studentům",
+        "body": "Trénink analýzy na datech, kde se opravdu něco stalo. Detektivní úloha s vyhodnocením."
+      },
+      "analysts": {
+        "title": "Analytikům a BI",
+        "body": "Hvězdicové schéma, export do Parquetu, CSV, Excelu i SQL. Dashboard s grafy nad ověřeným SQL."
+      },
+      "business": {
+        "title": "Firmám",
+        "body": "Syntetická data bez citlivých údajů pro demo, školení a testování AI agentů s ground truth."
+      }
+    },
+    "galleryTitle": "Hotové příběhy v galerii",
+    "galleryLede": "Otevřete si dataset, projděte tabulky a podívejte se, jak detektiv příběh našel. Bez klíče, bez registrace.",
+    "byokTitle": "Vlastní klíč, žádný účet",
+    "byokBody": "Narrata funguje s modely od Anthropicu, OpenAI, Googlu, Mistralu, Groqu, OpenRouteru i s vlastním OpenAI-kompatibilním serverem. Klíč zůstává ve vašem prohlížeči a server ho drží jen zašifrovaný po dobu běžící úlohy.",
+    "fisTitle": "Vzniká na FIS VŠE",
+    "fisBody": "Narrata je studentský projekt Fakulty informatiky a statistiky Vysoké školy ekonomické v Praze. Kód je otevřený."
+  },
+  "settings": {
+    "title": "Nastavení",
+    "lede": "Narrata používá váš vlastní klíč k modelu. Zůstává jen v tomto prohlížeči.",
+    "provider": "Poskytovatel",
+    "model": "Model",
+    "modelHint": "Přesný název modelu u poskytovatele.",
+    "apiKey": "API klíč",
+    "apiKeyHint": "Posílá se jen s požadavky, které spouštějí agenty. Server ho nikdy neukládá v čitelné podobě.",
+    "baseUrl": "Adresa serveru",
+    "baseUrlHint": "Kořen OpenAI-kompatibilního API přes https, např. https://llm.example.cz/v1.",
+    "remember": "Pamatovat si klíč i po zavření prohlížeče",
+    "rememberHint": "Vypnuto: klíč zmizí se zavřením karty.",
+    "show": "Zobrazit",
+    "hide": "Skrýt",
+    "saved": "Klíč uložen",
+    "cleared": "Klíč odstraněn",
+    "clear": "Odstranit klíč",
+    "current": "Aktivní: {provider}, {model}, klíč {key}",
+    "noKey": "Žádný klíč. Fungují jen nahrané ukázky a galerie.",
+    "privacyTitle": "Co se s klíčem děje",
+    "privacy1": "Klíč se ukládá v úložišti prohlížeče, ne na serveru.",
+    "privacy2": "Při spuštění úlohy jde na server v hlavičce a po dobu běhu úlohy je zašifrovaný (AES-256-GCM). Po skončení se maže.",
+    "privacy3": "Odpovědi modelu se 30 dní drží v mezipaměti, aby se stejný krok neplatil dvakrát. Klíč v ní není.",
+    "appearance": "Vzhled a jazyk",
+    "invalid": "Vyplňte poskytovatele, model a klíč."
+  },
+  "gallery": {
+    "title": "Galerie",
+    "lede": "Ručně připravené příběhy s vygenerovanými daty. Otevřou se jen pro čtení, s detektivem a variantami „co kdyby“.",
+    "empty": "Galerie se ještě připravuje. Zkuste to za chvíli.",
+    "open": "Otevřít dataset",
+    "error": "Galerii se nepodařilo načíst."
+  },
+  "datasets": {
+    "title": "Moje datasety",
+    "lede": "Příběhy, které jste v tomto prohlížeči spustili. Server je drží 30 dní.",
+    "empty": "Zatím tu nic není.",
+    "emptyCta": "Napsat první příběh",
+    "remove": "Odebrat ze seznamu"
+  },
+  "studio": {
+    "title": "Generátor",
+    "newTitle": "Nový příběh",
+    "newLede": "Popište firmu a co se v ní stane. Agenti navrhnou model a časovou osu příběhu, kterou před generováním upravíte.",
+    "company": "Firma",
+    "companyHint": "Obor, velikost, co prodává nebo dělá.",
+    "companyPlaceholder": "např. síť 5 prodejen elektroniky v Česku",
+    "story": "Příběh",
+    "storyHint": "Co se ve firmě stane a kdy. Výsledky jako tržby nepište, vyplynou z dat.",
+    "storyPlaceholder": "např. Od března začne jeden dodavatel zpožďovat dodávky…",
+    "files": "Přiložené soubory",
+    "removeFile": "Odebrat {name}",
+    "fileRejected": "Soubor {names} nelze přidat. Jen .txt, .md, .csv a .json do 200 kB.",
+    "fileUnreadable": "Soubor se nepodařilo přečíst.",
+    "submit": "Spustit agenty",
+    "sending": "Spouštím…",
+    "attach": "Přiložit soubor",
+    "shortcut": "Ctrl+Enter odešle",
+    "withKey": "Agenti poběží s vaším klíčem. Příklady níže se přehrají zdarma z nahrávky.",
+    "noKey": "Bez klíče poběží jen tyto nahrané příklady.",
+    "addKey": "Přidat vlastní klíč",
+    "example": "Příklad: {label}",
+    "whatTitle": "Co se stane po odeslání",
+    "what1": "Agenti popíšou firmu, navrhnou datový model a vlivy mezi procesy.",
+    "what2": "Uvidíte časovou osu příběhu. Body a křivky můžete posouvat.",
+    "what3": "Engine vygeneruje tabulky a kontroly ověří, že příběh v datech je.",
+    "what4": "Pak můžete spustit detektiva, ptát se „co kdyby“ a exportovat.",
+    "missing": "Tohle sezení neexistuje nebo už vypršelo.",
+    "missingCta": "Napsat nový příběh",
+    "readOnly": "Galerie · jen pro čtení",
+    "loading": "Připojuji se k sezení…"
+  }
+}

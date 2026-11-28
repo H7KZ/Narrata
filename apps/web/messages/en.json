@@ -1,0 +1,164 @@
+{
+  "meta": {
+    "title": "Narrata: from a business story to linked data",
+    "description": "Narrata turns a business story into linked tables in which that story really happened, and proves it. A student project at FIS VŠE."
+  },
+  "nav": {
+    "studio": "Generator",
+    "gallery": "Gallery",
+    "datasets": "My datasets",
+    "teaching": "Teaching",
+    "api": "API",
+    "settings": "Settings",
+    "newStory": "New story",
+    "openApp": "Open Narrata",
+    "menu": "Menu",
+    "collapse": "Collapse panel",
+    "expand": "Expand panel"
+  },
+  "common": {
+    "affiliation": "Student project · FIS VŠE",
+    "theme": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System",
+    "language": "Language",
+    "loading": "Loading…",
+    "retry": "Try again",
+    "back": "Back",
+    "open": "Open",
+    "delete": "Delete",
+    "cancel": "Cancel",
+    "save": "Save",
+    "datasets": "{count, plural, one {# dataset} other {# datasets}}"
+  },
+  "llm": {
+    "none": "No key: recorded examples only",
+    "using": "{provider} · {model}",
+    "setUp": "Add a key"
+  },
+  "landing": {
+    "headline": "Linked tables from a business story. And proof that the story really happened in them.",
+    "lede": "Write what happens in a company. Narrata builds a causal model, generates relational data deterministically and checks with independent tests that the story is in it.",
+    "ctaStart": "Write a story",
+    "ctaGallery": "Browse the gallery",
+    "heroStory": "From March, one supplier starts delivering late.",
+    "heroCaption": "Nobody set the revenue. It fell because the stock ran out.",
+    "howTitle": "How it works",
+    "steps": {
+      "story": {
+        "title": "Story",
+        "body": "A company and what happens in it, in plain words."
+      },
+      "model": {
+        "title": "Causal model",
+        "body": "Agents design entities, processes and parameter curves. Outcomes like revenue are never set; they have to emerge."
+      },
+      "engine": {
+        "title": "Deterministic engine",
+        "body": "The same scenario and seed give the same data. Every record carries foreign keys to its source."
+      },
+      "proof": {
+        "title": "Proof",
+        "body": "SQL hypotheses on an isolated copy of the data, and a blind detective that looks for the story without hints."
+      }
+    },
+    "forTitle": "Who it is for",
+    "audiences": {
+      "lecturers": {
+        "title": "Lecturers",
+        "body": "Assignments with a known answer that can be varied every time. Students get the data, you keep the key."
+      },
+      "students": {
+        "title": "Students",
+        "body": "Practise analysis on data where something really happened. A detective task with scoring."
+      },
+      "analysts": {
+        "title": "Analysts and BI",
+        "body": "A star schema, export to Parquet, CSV, Excel and SQL. A dashboard with charts over verified SQL."
+      },
+      "business": {
+        "title": "Companies",
+        "body": "Synthetic data without sensitive records for demos, training and testing AI agents against ground truth."
+      }
+    },
+    "galleryTitle": "Finished stories in the gallery",
+    "galleryLede": "Open a dataset, browse the tables and see how the detective found the story. No key, no sign-up.",
+    "byokTitle": "Your own key, no account",
+    "byokBody": "Narrata works with models from Anthropic, OpenAI, Google, Mistral, Groq, OpenRouter and your own OpenAI-compatible server. The key stays in your browser; the server holds it only encrypted while a job runs.",
+    "fisTitle": "Made at FIS VŠE",
+    "fisBody": "Narrata is a student project of the Faculty of Informatics and Statistics, Prague University of Economics and Business. The code is open."
+  },
+  "settings": {
+    "title": "Settings",
+    "lede": "Narrata uses your own model key. It stays in this browser only.",
+    "provider": "Provider",
+    "model": "Model",
+    "modelHint": "The exact model name at the provider.",
+    "apiKey": "API key",
+    "apiKeyHint": "Sent only with requests that start agents. The server never stores it in readable form.",
+    "baseUrl": "Server address",
+    "baseUrlHint": "Root of an OpenAI-compatible API over https, e.g. https://llm.example.com/v1.",
+    "remember": "Remember the key after the browser closes",
+    "rememberHint": "Off: the key disappears when the tab closes.",
+    "show": "Show",
+    "hide": "Hide",
+    "saved": "Key saved",
+    "cleared": "Key removed",
+    "clear": "Remove key",
+    "current": "Active: {provider}, {model}, key {key}",
+    "noKey": "No key. Only recorded examples and the gallery work.",
+    "privacyTitle": "What happens to the key",
+    "privacy1": "The key is kept in browser storage, not on the server.",
+    "privacy2": "When a job starts it is sent in a header and kept encrypted (AES-256-GCM) while the job runs, then deleted.",
+    "privacy3": "Model answers are cached for 30 days so the same step is not paid twice. The key is not in the cache.",
+    "appearance": "Appearance and language",
+    "invalid": "Fill in the provider, model and key."
+  },
+  "gallery": {
+    "title": "Gallery",
+    "lede": "Hand-made stories with generated data. They open read-only, with the detective and what-if variants.",
+    "empty": "The gallery is still being prepared. Try again in a moment.",
+    "open": "Open dataset",
+    "error": "The gallery could not be loaded."
+  },
+  "datasets": {
+    "title": "My datasets",
+    "lede": "Stories you started in this browser. The server keeps them for 30 days.",
+    "empty": "Nothing here yet.",
+    "emptyCta": "Write your first story",
+    "remove": "Remove from list"
+  },
+  "studio": {
+    "title": "Generator",
+    "newTitle": "New story",
+    "newLede": "Describe a company and what happens in it. Agents design the model and a story timeline that you can adjust before generating.",
+    "company": "Company",
+    "companyHint": "Industry, size, what it sells or does.",
+    "companyPlaceholder": "e.g. a chain of 5 electronics stores in Czechia",
+    "story": "Story",
+    "storyHint": "What happens in the company and when. Do not write outcomes like revenue; they emerge from the data.",
+    "storyPlaceholder": "e.g. From March, one supplier starts delivering late…",
+    "files": "Attached files",
+    "removeFile": "Remove {name}",
+    "fileRejected": "File {names} cannot be added. Only .txt, .md, .csv and .json up to 200 kB.",
+    "fileUnreadable": "The file could not be read.",
+    "submit": "Start agents",
+    "sending": "Starting…",
+    "attach": "Attach a file",
+    "shortcut": "Ctrl+Enter sends",
+    "withKey": "Agents run with your key. The examples below replay free from a recording.",
+    "noKey": "Without a key only these recorded examples run.",
+    "addKey": "Add your own key",
+    "example": "Example: {label}",
+    "whatTitle": "What happens next",
+    "what1": "Agents describe the company, design a data model and the influences between processes.",
+    "what2": "You see the story timeline. Points and curves can be moved.",
+    "what3": "The engine generates the tables and checks prove the story is in the data.",
+    "what4": "Then run the detective, ask what-if questions and export.",
+    "missing": "This session does not exist or has expired.",
+    "missingCta": "Write a new story",
+    "readOnly": "Gallery · read-only",
+    "loading": "Connecting to the session…"
+  }
+}

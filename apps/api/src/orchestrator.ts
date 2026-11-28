@@ -340,15 +340,17 @@ export function createOrchestrator(deps: OrchestratorDeps): Orchestrator {
     },
 
     async gallery() {
-      return (await sessions.gallery()).map((g) => ({
-        slug: g.slug,
-        sessionId: g.id,
-        input: g.input,
-        datasets: g.datasets,
-        title: g.meta?.title ?? g.slug,
-        summary: g.meta?.summary ?? "",
-        tags: g.meta?.tags ?? [],
-      }));
+      return (await sessions.gallery())
+        .filter((g) => g.status === "ready")
+        .map((g) => ({
+          slug: g.slug,
+          sessionId: g.id,
+          input: g.input,
+          datasets: g.datasets,
+          title: g.meta?.title ?? g.slug,
+          summary: g.meta?.summary ?? "",
+          tags: g.meta?.tags ?? [],
+        }));
     },
   };
 }
