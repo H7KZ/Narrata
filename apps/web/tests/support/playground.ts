@@ -318,6 +318,21 @@ export const EXAMPLES: Example[] = [
     },
   },
   {
+    name: "Heatmap",
+    tryIt: "Dodavatel × měsíc: kde se příběh projevil.",
+    components: [
+      { id: "root", component: "Heatmap", title: "Průměrné zpoždění (dny)", cells: path("/cells") },
+    ],
+    data: {
+      cells: [
+        { row: "SUP-001", col: "2026-02", value: 0.4 },
+        { row: "SUP-001", col: "2026-03", value: 0.5 },
+        { row: "SUP-002", col: "2026-02", value: 0.6 },
+        { row: "SUP-002", col: "2026-03", value: 6.8 },
+      ],
+    },
+  },
+  {
     name: "Steps",
     tryIt: "Stav kroků agenta: čeká / běží / hotovo / selhalo.",
     components: [{ id: "root", component: "Steps", steps: path("/steps") }],
