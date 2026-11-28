@@ -1,6 +1,6 @@
 # Components
 
-## App components (`services/frontend/components/`)
+## App components (`apps/web/components/`)
 
 | Component | Role | States |
 | --- | --- | --- |

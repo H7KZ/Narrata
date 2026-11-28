@@ -1,4 +1,4 @@
-# Handoff: dataer (`services/dataer`: DuckDB, evidence, compare, detective)
+# Handoff: dataer (`packages/analytics`: DuckDB, evidence, compare, detective)
 
 Shared rules and the API overview: [README.md](README.md). Contract: SPEC §3.D–F. Isolation: AGENTS.md rule 5.
 
@@ -10,7 +10,7 @@ Done since the first handoff (2026-11-28):
 
 - **Export:** `exportDataset(db, format, outDir)` (`src/export/`): `xlsx` (one sheet per table, own writer, ≤ 1 048 575 rows per sheet), `csv` / `parquet` (DuckDB `COPY`, zipped by `zip.ts`), `duckdb` (the sandbox copy). Observed tables only, never `truth`; an export written once is reused. Port `export`, route `GET …/datasets/:d/export?format=`.
 - **Table preview:** `listTables(db)` / `previewTable(db, table, limit)` (`src/preview/tables.ts`), port `tables` / `preview`, routes `GET …/datasets/:d/tables` and `…/tables/:t?limit=` (1–200 rows, ordered by `id`, BIGINT as number). The UI uses them for the dataset totals and the Tabulky tab.
-- **CLI:** `pnpm evidence <db> [--scenario f]`, `pnpm compare <a> <b>`, `pnpm detective <db>` work (`services/api/src/cli/inspect.ts`).
+- **CLI:** `pnpm evidence <db> [--scenario f]`, `pnpm compare <a> <b>`, `pnpm detective <db>` work (`apps/api/src/cli/inspect.ts`).
 
 ## Where it sits
 
@@ -20,15 +20,15 @@ noiser ──RunResult──► storeRun ──► db.duckdb ─┬─► withSa
                                               └─► detective (LLM on a sandbox) ──► report + score
 ```
 
-Dataer imports only `@s2d/schema` and `@s2d/llm`. It never imports noiser or reads the scenario: the only things it receives are a `RunResult`, a database path and the `Expectation[]`.
+Dataer imports only `@narrata/schema` and `@narrata/llm`. It never imports noiser or reads the scenario: the only things it receives are a `RunResult`, a database path and the `Expectation[]`.
 
 ## How to plug in
 
-Add `"@s2d/dataer": "workspace:*"` to your `package.json`. Only `api` and `cascade` may import it; the frontend goes over REST.
+Add `"@narrata/analytics": "workspace:*"` to your `package.json`. Only `api` and `cascade` may import it; the frontend goes over REST.
 
 ```ts
-import { compareRuns, dailySeries, detective, runExpectations, storeRun, withSandbox } from "@s2d/dataer";
-import { createLlm } from "@s2d/llm";
+import { compareRuns, dailySeries, detective, runExpectations, storeRun, withSandbox } from "@narrata/analytics";
+import { createLlm } from "@narrata/llm";
 
 await storeRun(dbPath, run); // replaces an existing file; throws on a dangling FK
 
@@ -95,7 +95,7 @@ The API validates `evidence` and `detective` results with zod before saving them
 | `GET /sessions/:id/datasets/:d/export?format=xlsx|csv|parquet|duckdb` | the dataset as one file (`Content-Disposition: attachment; filename="jojo-<session8>-<dat1>.<ext>"`) |
 | `GET /sessions/:id/datasets/:d/detective` | `{ result: null }` until a `detect` has finished, then `{ result: { report, score } }` |
 
-`DatasetEvidence` and `DetectiveResult` live in `@s2d/schema/api`; `ExpectationResult` and `MetricDiff` are in `@s2d/schema/evidence`.
+`DatasetEvidence` and `DetectiveResult` live in `@narrata/schema/api`; `ExpectationResult` and `MetricDiff` are in `@narrata/schema/evidence`.
 
 Events on `GET /sessions/:id/events`:
 
@@ -111,13 +111,13 @@ Failures and cancel:
 
 - Needs `ANTHROPIC_API_KEY` (or the key for the provider in `LLM_MODEL`). Per-call overrides: `LLM_MODEL_DETECTIVE_STEP`, `LLM_MODEL_DETECTIVE_REPORT`.
 - Up to 8 steps (`DETECTIVE_MAX_STEPS`), plus one forced report. The first prompt already holds every main table (columns, row count, date ranges, 2 sample rows; `overviewOf`), and one `run_sql` step may carry up to 4 `queries`. Live (run 6): 4–6 calls and 31–71 s per investigation, was 12 calls and up to 6 minutes.
-- `@s2d/llm` cuts a detective request after 60 s and retries it once (stalled connections happened live); `LLM_DEBUG=1` prints one timing line per request.
+- `@narrata/llm` cuts a detective request after 60 s and retries it once (stalled connections happened live); `LLM_DEBUG=1` prints one timing line per request.
 - `LLM_OFFLINE=1` works only if the cache holds this exact investigation. The prompts contain query results, so different data or a different model is a cache miss (`LlmCacheMiss`). The recorded demo is described in [run #2](../runs/2026-11-27-live-e2e-2.md).
 - The adapter creates the LLM client on first use; pass your own with `dataerPort({ llm })` in tests.
 
 ## How it works
 
-**FK inference (value-based).** `RunResult` has no FK metadata and FK names don't map to tables (`home_store_id` → `store`, `attempt_id` → `purchase_attempt`). So every `*_id` column of `main` and `truth` (except `truth.run_meta` / `truth.story_points`) must point at a table with an `id` column. Values are compared as text; the target is the table holding most of the column's values, values outside it are dangling. NULLs are allowed (noise `missing`). Consequence: a non-FK column must not end in `_id`. `inferForeignKeys(store)` returns every inferred FK; the real `supplier_delay` run is checked against the golden FK list in `services/api/tests/integration/dataer.real.test.ts`.
+**FK inference (value-based).** `RunResult` has no FK metadata and FK names don't map to tables (`home_store_id` → `store`, `attempt_id` → `purchase_attempt`). So every `*_id` column of `main` and `truth` (except `truth.run_meta` / `truth.story_points`) must point at a table with an `id` column. Values are compared as text; the target is the table holding most of the column's values, values outside it are dangling. NULLs are allowed (noise `missing`). Consequence: a non-FK column must not end in `_id`. `inferForeignKeys(store)` returns every inferred FK; the real `supplier_delay` run is checked against the golden FK list in `apps/api/tests/integration/dataer.real.test.ts`.
 
 **Series.** For every `main` table and every DATE/TIMESTAMP column: `metric: "rows"` (row count per day) and `"<col>.sum"` for every numeric column that is not `id`/`*_id`. Snapshot tables like `stock_daily` have flat row counts; the story is in `value.sum`. Days between first and last date are zero-filled; NULL dates are skipped.
 
@@ -127,12 +127,12 @@ Failures and cancel:
 
 **Scoring.** `truth.story_points` has `entity_ids` (comma list) and `segment_values` (JSON array, for group stories like customer segment "kampaň"). A finding matches a point when its `entities` contain one of the ids (exact) or one of the segment values (case, spacing and quotes ignored), it starts within ±14 days, and the point is the nearest in time among those it shares an entity with. Only points with phase ≥ 1 and an id or segment value are scored. A segment on an entity attribute (e.g. `self.supplier_profile = ["problémový"]`) also accepts the ids of the entity rows it denotes — the entity table's own `id`, or `<e>_id` next to a `<e>_<attr>` column — when they are at most 10 and not all of them (run 7); a broad category stays a group the detective must name. Precision counts one finding per point, so true downstream findings lower it (a lower bound).
 
-**Detective action protocol (dataer-internal, not a contract type).** `@s2d/llm` has no tool calling, so each turn is one `llm.object()` with schema `DetectiveStep` = `{ action: { tool: "list_tables" } | { tool: "describe_table", table } | { tool: "run_sql", sql } | { tool: "report", report: DetectiveReport } }` (schemaName `detective_step`). The transcript of earlier actions and results (each capped at 4000 chars) is in the prompt, so the disk cache replays the whole investigation offline. Tool errors (SQL errors, guard rejections, unknown tables) go back to the model as data. One `log` event `SQL: …` per `run_sql`. `signal.throwIfAborted()` before every LLM call. After 15 actions without a report, one more call with schema `DetectiveReport` (schemaName `detective_report`) forces the report.
+**Detective action protocol (dataer-internal, not a contract type).** `@narrata/llm` has no tool calling, so each turn is one `llm.object()` with schema `DetectiveStep` = `{ action: { tool: "list_tables" } | { tool: "describe_table", table } | { tool: "run_sql", sql } | { tool: "report", report: DetectiveReport } }` (schemaName `detective_step`). The transcript of earlier actions and results (each capped at 4000 chars) is in the prompt, so the disk cache replays the whole investigation offline. Tool errors (SQL errors, guard rejections, unknown tables) go back to the model as data. One `log` event `SQL: …` per `run_sql`. `signal.throwIfAborted()` before every LLM call. After 15 actions without a report, one more call with schema `DetectiveReport` (schemaName `detective_report`) forces the report.
 
 ## How to check
 
 ```
-pnpm vitest run services/dataer services/api
+pnpm vitest run packages/analytics apps/api
 ```
 
 Through the API without agent calls (PowerShell: `$env:API_FAKE="cascade"; pnpm dev`; bash: `API_FAKE=cascade pnpm dev`):
@@ -148,6 +148,6 @@ POST :4000/sessions/:id/commands {"type":"detect","datasetId":"d1"}  → GET …
 
 ## Rules
 
-- `dataer/src/evidence` and `dataer/src/detective` must never import the `@s2d/schema` barrel or the scenario (eslint + dependency-cruiser).
+- `dataer/src/evidence` and `dataer/src/detective` must never import the `@narrata/schema` barrel or the scenario (eslint + dependency-cruiser).
 - LLM-written SQL runs **only** on the sandbox. A keyword filter is not a security boundary.
 - `compare` gets two paths of **finished** DBs. Don't write to them.

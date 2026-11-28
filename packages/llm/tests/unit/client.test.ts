@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import { fakeGenerate, makeTempDir } from "@s2d/test-utils";
+import { fakeGenerate, makeTempDir } from "@narrata/test-utils";
 import { createLlm, LlmCacheMiss, LlmOutputInvalid, resolveModel } from "../../src/client";
 import { readLlmEnv } from "../../src/env";
 

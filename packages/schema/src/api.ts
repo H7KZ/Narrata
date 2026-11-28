@@ -1,4 +1,4 @@
-/** REST API request/response shapes shared by services/api and services/frontend. */
+/** REST API request/response shapes shared by apps/api and apps/web. */
 import { z } from "zod";
 import { ArtifactName, CascadeEvent } from "./artifacts";
 import { DetectiveReport, DetectiveScore } from "./detective";
@@ -58,7 +58,7 @@ export const SessionState = z.object({
 });
 export type SessionState = z.infer<typeof SessionState>;
 
-/** UI story-editor settings applied to 05_scenario before the engine runs (services/api/src/settings.ts). */
+/** UI story-editor settings applied to 05_scenario before the engine runs (apps/api/src/settings.ts). */
 export const GenerationSettings = z.object({
   seed: z.number().int().optional(),
   /** meta.scale; 1 = as designed (flow levels do not scale, docs/decisions.md). */

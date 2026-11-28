@@ -1,0 +1,23 @@
+{
+  "name": "@narrata/engine",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint . --max-warnings=0",
+    "test": "vitest run",
+    "test:unit": "vitest run tests/unit"
+  },
+  "dependencies": {
+    "@faker-js/faker": "^10.6.0",
+    "@narrata/schema": "workspace:*",
+    "tsx": "^4.23.15"
+  },
+  "devDependencies": {
+    "@narrata/test-utils": "workspace:*"
+  }
+}

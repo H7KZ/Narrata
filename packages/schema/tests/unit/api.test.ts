@@ -3,7 +3,7 @@ import { CompileError, SessionCommand, SessionEvent, SessionState } from "../../
 import { CascadeEvent } from "../../src/artifacts";
 import * as barrel from "../../src/index";
 
-describe("Session contract (@s2d/schema/api)", () => {
+describe("Session contract (@narrata/schema/api)", () => {
   it("parses a cascade event wrapped in a session event", () => {
     const e = SessionEvent.parse({
       seq: 1,

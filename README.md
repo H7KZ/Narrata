@@ -30,10 +30,10 @@ Jedna backendová služba (`api`), ostatní služby volá jako obyčejné funkce
 
 ```mermaid
 flowchart TD
-    frontend["services/frontend<br/>Next.js UI"] -- REST --> api["services/api<br/>Hono + CLI"]
-    api --> cascade["services/cascade<br/>agenti A1–A5"]
-    api --> dataer["services/dataer<br/>DuckDB, důkaz, detektiv"]
-    cascade --> noiser["services/noiser<br/>compiler + engine"]
+    frontend["apps/web<br/>Next.js UI"] -- REST --> api["apps/api<br/>Hono + CLI"]
+    api --> cascade["packages/agents<br/>agenti A1–A5"]
+    api --> dataer["packages/analytics<br/>DuckDB, důkaz, detektiv"]
+    cascade --> noiser["packages/engine<br/>compiler + engine"]
     cascade --> dataer
     noiser --> schema["packages/schema<br/>zod kontrakt"]
     dataer --> schema

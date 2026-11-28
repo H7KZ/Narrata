@@ -27,8 +27,8 @@ session). Continue on that branch, or cut `feat/run5-followup` from it. Ask me w
   later one. After each such change: `. scripts/live-env.sh; CI=1 LLM_OFFLINE=1 pnpm evals` must stay green
   (CI=1 turns a cache miss into a failure instead of a skip), and the three landing examples must replay
   offline in the browser:
-  `cd services/frontend; E2E_REAL=1 LLM_OFFLINE=1 E2E_CASE=<id> E2E_COMPANY="…" E2E_STORY="…" npx playwright test real`
-  (texts in `services/frontend/lib/prompt.ts`). If they break, re-record live and commit only the cache
+  `cd apps/web; E2E_REAL=1 LLM_OFFLINE=1 E2E_CASE=<id> E2E_COMPANY="…" E2E_STORY="…" npx playwright test real`
+  (texts in `apps/web/lib/prompt.ts`). If they break, re-record live and commit only the cache
   files a replay reads (`LLM_CACHE_TRACE=<file>` on the replays and on an offline API running the harness).
 - GitHub over SSH fails on this machine; push over HTTPS with `gh`:
   `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push https://github.com/H7KZ/Hackathon.git HEAD:refs/heads/<branch>`.
@@ -38,13 +38,13 @@ session). Continue on that branch, or cut `feat/run5-followup` from it. Ask me w
 
 - Hooks block `curl` and inline `node -e "fetch(…)"` in Bash; put HTTP calls in a script file
   (e.g. a `wait-health.mjs` in the scratchpad) and run that.
-- Stopping a background `pnpm --filter @s2d/api start` leaves its node child holding the port. Free it with
+- Stopping a background `pnpm --filter @narrata/api start` leaves its node child holding the port. Free it with
   PowerShell: `Get-NetTCPConnection -LocalPort 4400 -State Listen | % { Stop-Process -Id $_.OwningProcess -Force }`.
 - Other sessions may edit this checkout at the same time. Run `pnpm verify` and e2e in a clean worktree at
   your HEAD (`git worktree add --detach ../hk-verify HEAD; pnpm install --frozen-lockfile --prefer-offline`),
   and commit only your own files.
 - `pnpm verify` can time out two API integration tests under turbo's parallel load; rerun once, or run
-  `pnpm --filter @s2d/api test` alone, before treating it as a failure.
+  `pnpm --filter @narrata/api test` alone, before treating it as a failure.
 - The live harness now reads dataset ids (`dat1`, …) from the session; `--out` per run keeps reports apart.
 
 ## Open items
@@ -80,8 +80,8 @@ stays green offline.
 
 **Evidence:** run 4's marketing "second wave" came from `decay` (jump to `to`, exponential return to the
 previous level; half-life = end − start), which A4 used as "decay down to 1". The engine semantics are in
-`services/noiser/src/engine/curves.ts`. The only curve syntax the agents see is one line at the end of
-`A4_STORY` in `services/cascade/src/prompts/index.ts`
+`packages/engine/src/engine/curves.ts`. The only curve syntax the agents see is one line at the end of
+`A4_STORY` in `packages/agents/src/prompts/index.ts`
 (`segments: [{kind: step|ramp|spike|decay, start, end?, to, storyPointId}]`), with no meaning. Run 5
 added `checkCurveShapes` (compiler + A4 checks), which rejects decay-to-baseline and explains it, so the
 misuse is caught but costs a retry.

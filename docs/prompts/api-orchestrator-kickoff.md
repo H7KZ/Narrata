@@ -6,11 +6,11 @@ Paste everything below the line into a new Claude Code session opened in this re
 
 We're building **Story2Data** for the 4FIS hackathon (FIS VŠE challenge). Deadline is Saturday 28. 11. 2026 12:00, feature freeze 09:00. Working beats perfect.
 
-**First read:** `AGENTS.md` (rules, monorepo map, Definition of done), `SPEC.md` §2–§5 (invariants, pipeline, contract, reference scenario), and `git log`. The scaffold is on branch `scaffold/monorepo`. `pnpm verify` is green. The engine (`services/noiser/src/engine/run.ts`) is not implemented yet; there is a TDD backlog of `it.todo` tests.
+**First read:** `AGENTS.md` (rules, monorepo map, Definition of done), `SPEC.md` §2–§5 (invariants, pipeline, contract, reference scenario), and `git log`. The scaffold is on branch `scaffold/monorepo`. `pnpm verify` is green. The engine (`packages/engine/src/engine/run.ts`) is not implemented yet; there is a TDD backlog of `it.todo` tests.
 
 ## My task in this session
 
-I'm building **`services/api`**, the single backend service that **orchestrates the whole pipeline and every loop between the agents**. It's not microservices. The API calls `@s2d/cascade`, `@s2d/noiser` and `@s2d/dataer` as plain functions. The frontend (`services/frontend`) talks to it over REST through a typed hono client.
+I'm building **`apps/api`**, the single backend service that **orchestrates the whole pipeline and every loop between the agents**. It's not microservices. The API calls `@narrata/agents`, `@narrata/engine` and `@narrata/analytics` as plain functions. The frontend (`apps/web`) talks to it over REST through a typed hono client.
 
 ## Whiteboard architecture (transcription of our sketch)
 
@@ -63,7 +63,7 @@ How I read it (confirm or correct it while grilling me):
 - The LLM never generates data rows or code, only zod-validated config.
 - Engine is pure and deterministic.
 - Evidence and detective query only the sandbox DB (`exportSandbox` + `openSandbox`).
-- All LLM calls go through `@s2d/llm`, with a cache so the demo runs offline.
+- All LLM calls go through `@narrata/llm`, with a cache so the demo runs offline.
 - The contract lives only in `packages/schema`.
 - Boundaries are enforced by eslint + dependency-cruiser. If they fire, change the design.
 - UI text and data in Czech, code in English.

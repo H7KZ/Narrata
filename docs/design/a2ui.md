@@ -10,7 +10,7 @@ A2UI is a declarative JSON format: an agent sends a flat list of components (`Ca
 
 ```
              ┌──────────── today ────────────┐            ┌──── later (optional) ────┐
-SessionEvent │  liveSource.ts                │            │  services/api emits the   │
+SessionEvent │  liveSource.ts                │            │  apps/api emits the   │
  (SSE, zod)  │   fetch evidence / artifacts  │            │  same messages over SSE   │
    ─────────►│   presenter: surfaces.ts      ├─ A2UI ───► │  (event type "a2ui")      │
              │  mockSource.ts (demo script)  │  messages  └───────────────────────────┘
@@ -21,8 +21,8 @@ SessionEvent │  liveSource.ts                │            │  services/api 
                      user action (Button) ◄─────────┘ A2uiAction → POST /sessions/:id/commands
 ```
 
-1. **Presenter (now):** `services/frontend/lib/chat/surfaces.ts` — pure functions `data → A2UI messages`. Used by both sources. It respects team decision D7 (API sends plain zod JSON + SSE, no A2UI): the translation happens in the frontend.
-2. **API presenter (later, no renderer change):** move `surfaces.ts` into `services/api`, emit messages as a `SessionEvent` of type `a2ui`. Needs a contract change in `@s2d/schema/api` (owner approval) and the A2UI zod schemas in `@s2d/schema/a2ui`.
+1. **Presenter (now):** `apps/web/lib/chat/surfaces.ts` — pure functions `data → A2UI messages`. Used by both sources. It respects team decision D7 (API sends plain zod JSON + SSE, no A2UI): the translation happens in the frontend.
+2. **API presenter (later, no renderer change):** move `surfaces.ts` into `apps/api`, emit messages as a `SessionEvent` of type `a2ui`. Needs a contract change in `@narrata/schema/api` (owner approval) and the A2UI zod schemas in `@narrata/schema/a2ui`.
 3. **Agent-authored layout (stretch):** an agent (e.g. the detective or a "reporter" step) outputs `updateComponents` only. The API validates it with `validateComponents` (unknown component → error; literal number in a data prop → error, so hard rule 1 holds) and fills the data model from SQL it runs on the sandbox DB. Validation errors use the A2UI `{code, path, message}` format, which maps 1:1 onto our compiler-error feedback loop.
 
 ## Message subset (v1.0)

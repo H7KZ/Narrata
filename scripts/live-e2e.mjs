@@ -30,9 +30,9 @@ const API = values.api.replace(/\/$/, "");
 const ROOT = process.cwd();
 const RUNS = resolve(ROOT, values.runs);
 const CACHE = resolve(ROOT, values.cache);
-/** The questions the UI offers after a dataset (services/frontend/lib/chat/liveSource.ts). */
+/** The questions the UI offers after a dataset (apps/web/lib/chat/liveSource.ts). */
 const WHAT_IFS = ["Co kdyby byl dopad poloviční?", "Co kdyby se změna stala o měsíc později?"];
-/** What "Generovat data" sends with untouched editor defaults (services/frontend/lib/chat/config.ts). */
+/** What "Generovat data" sends with untouched editor defaults (apps/web/lib/chat/config.ts). */
 const uiSettings = (expectationIds) => ({
   seed: 42,
   scale: 1,

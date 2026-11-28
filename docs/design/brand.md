@@ -9,7 +9,7 @@
 
 ## Colour
 
-Canonical tokens: `services/frontend/app/globals.css` `@theme` (usable as Tailwind classes `bg-green`, `text-muted`, … and as CSS vars `var(--color-green)`).
+Canonical tokens: `apps/web/app/globals.css` `@theme` (usable as Tailwind classes `bg-green`, `text-muted`, … and as CSS vars `var(--color-green)`).
 
 | Token | Hex | Use |
 | --- | --- | --- |
@@ -65,7 +65,7 @@ Ordered: `#00957d` green, `#009ee0` blue, `#7a5cc7` violet, `#c77700` amber (avo
 
 ### Loading phrases
 
-Rotated every ~2.8s under the current step label (`services/frontend/lib/chat/phrases.ts`). Keep them short, kind, data-flavoured:
+Rotated every ~2.8s under the current step label (`apps/web/lib/chat/phrases.ts`). Keep them short, kind, data-flavoured:
 
 1. Vyslýchám dodavatele…
 2. Učím křivky, kdy mají zatočit…

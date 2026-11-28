@@ -316,13 +316,13 @@ Příklad ze zadání: tržby klesají, ale poptávka ne — dodavatel SUP-002 z
 |---|---|
 | Jazyk | TypeScript 6 (strict), Node ≥ 22, pnpm workspaces + Turborepo |
 | Kontrakt | zod 4 (`z.toJSONSchema` pro LLM) |
-| LLM | Vercel AI SDK 7 (`generateText` + `Output.object`, `instructions`), `@ai-sdk/anthropic` / `@ai-sdk/openai` — jen přes `@s2d/llm` |
+| LLM | Vercel AI SDK 7 (`generateText` + `Output.object`, `instructions`), `@ai-sdk/anthropic` / `@ai-sdk/openai` — jen přes `@narrata/llm` |
 | Engine | čisté TS, vlastní RNG (sfc32 + cyrb hash), distribuce v `engine/random.ts` |
 | Fake data | `@faker-js/faker` (seed per proces), locale `cs_CZ` |
 | Úložiště | DuckDB (`@duckdb/node-api` 2.x) |
 | API | Hono na Node (`@hono/node-server`), typovaný klient `hono/client` pro frontend |
 | UI | Next.js 16 (App Router), Tailwind 4, TanStack Query, Recharts |
-| CLI | `tsx` skripty v `services/api/src/cli` |
+| CLI | `tsx` skripty v `apps/api/src/cli` |
 | Testy | vitest (unit / integration / property s fast-check / golden), Playwright e2e, evals agentů |
 | Kvalita | ESLint (typescript-eslint strictTypeChecked + pravidla čistoty enginu), dependency-cruiser (hranice), Prettier, husky + lint-staged, GitHub Actions |
 
@@ -330,7 +330,7 @@ Příklad ze zadání: tržby klesají, ale poptávka ne — dodavatel SUP-002 z
 
 ## 7. Struktura repa
 
-Jedna backendová služba: `services/api` volá ostatní služby jako funkce (žádné mikroslužby). Frontend komunikuje přes REST.
+Jedna backendová služba: `apps/api` volá ostatní služby jako funkce (žádné mikroslužby). Frontend komunikuje přes REST.
 
 ```
 Hackathon/

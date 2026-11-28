@@ -27,7 +27,7 @@ Stav k 2026-11-27 večer. Design: [`docs/cascade-design.md`](cascade-design.md) 
 | Agent 5 (overlay příběhu) a 6 (subagenti per úsek) | jen popis role, tvar artefaktu a hranice úseků chybí |
 | Prompty, few-shot, evals | nic, současné prompty patří ke starému návrhu |
 
-Kód v `services/cascade/src/steps.ts` je pořád **starý skeleton** A1–A4 (`01_company … 04_story`). Nový design ho nahradí.
+Kód v `packages/agents/src/steps.ts` je pořád **starý skeleton** A1–A4 (`01_company … 04_story`). Nový design ho nahradí.
 
 ## Navržený tvar 4a / 4b (ještě není v `packages/schema`)
 
@@ -57,7 +57,7 @@ Kontroly v kódu:
    - složení `scenario.json` + `compileScenario`.
 3. **Doladit design zbylých agentů:** hranice mezi 2 (objekty) a 3 (atributy); tvar overlaye (5); jak se z overlaye určí úseky a jestli subagenti (6) běží paralelně.
 4. **Prompty** s `scenarios/supplier_delay.json` jako vzorem. Pak `pnpm evals` offline; nahrávání (`EVAL_LIVE=1`) jen po domluvě, je placené.
-5. **API route** `/cascade` nad přístupovými funkcemi, až se `feat/api-runs` dostane na `main`. Hotové funkce: `cascade`, `getRun`, `listRuns`, `saveArtifact`, `newRunId` z `@s2d/cascade`.
+5. **API route** `/cascade` nad přístupovými funkcemi, až se `feat/api-runs` dostane na `main`. Hotové funkce: `cascade`, `getRun`, `listRuns`, `saveArtifact`, `newRunId` z `@narrata/agents`.
 
 ## Otevřené otázky
 

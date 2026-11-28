@@ -1,6 +1,6 @@
 # Handoffs: from the API orchestrator to each service
 
-The API (`services/api`) orchestrates the whole flow and runs today on **fake ports**. Each team now plugs in its real implementation. Each handoff is self-contained and can be handed to a coding agent as is.
+The API (`apps/api`) orchestrates the whole flow and runs today on **fake ports**. Each team now plugs in its real implementation. Each handoff is self-contained and can be handed to a coding agent as is.
 
 | Handoff | Team | What you deliver for the API |
 |---|---|---|
@@ -31,19 +31,19 @@ POST /sessions {story, company}
 
 You own your part of the API. Change it as your implementation needs, under these conditions:
 
-1. **Your adapter is yours:** `services/api/src/adapters/<service>.ts`. One file per team, so you don't conflict with each other.
-2. **Changing the port signature** (`services/api/src/ports.ts`, your section only):
-   - update `services/api/tests/support/fakePorts.ts` to match,
-   - adjust the call site in `services/api/src/orchestrator.ts`,
+1. **Your adapter is yours:** `apps/api/src/adapters/<service>.ts`. One file per team, so you don't conflict with each other.
+2. **Changing the port signature** (`apps/api/src/ports.ts`, your section only):
+   - update `apps/api/tests/support/fakePorts.ts` to match,
+   - adjust the call site in `apps/api/src/orchestrator.ts`,
    - add one line to "Port changes" at the bottom of [`docs/api-orchestrator.md`](../api-orchestrator.md).
-3. **These must stay green:** `pnpm vitest run services/api` (32 tests: goal loops L1–L7, routes/SSE, config). If you deliberately change a loop's behavior, change its test in the same commit and say why in the PR.
+3. **These must stay green:** `pnpm vitest run apps/api` (32 tests: goal loops L1–L7, routes/SSE, config). If you deliberately change a loop's behavior, change its test in the same commit and say why in the PR.
 4. **Shared hotspots** (`orchestrator.ts`, `packages/schema/src/api.ts`, `routes/sessions.ts`, `app.ts`): keep changes small and announce them in the team chat before you push.
-5. **Contract:** session types live in `@s2d/schema/api` (`CascadeEvent` in `@s2d/schema/artifacts`). Change them there first and **never** define types in parallel elsewhere.
+5. **Contract:** session types live in `@narrata/schema/api` (`CascadeEvent` in `@narrata/schema/artifacts`). Change them there first and **never** define types in parallel elsewhere.
 
 ## Definition of done (every team)
 
 - [ ] The real adapter replaces the `zatím není implementováno` rejection, and the port is covered by a test in your workspace.
-- [ ] `pnpm vitest run services/api` green, `pnpm verify:fast` green; `pnpm verify` before the PR.
+- [ ] `pnpm vitest run apps/api` green, `pnpm verify:fast` green; `pnpm verify` before the PR.
 - [ ] End to end through the API: `pnpm dev`, then the flow from your handoff's "How to check" section.
 - [ ] The PR follows the template, from branch `feat/<area>-<name>`.
 

@@ -8,8 +8,8 @@ which one first.
 2. `docs/runs/2026-11-28-live-e2e-6.md`: run-6 results, what changed, what is open, why it stopped.
 3. `docs/decisions.md` (the two "Run-5 follow-up" entries) and `docs/handoffs/cascade.md` (section
    "Changed by the run-5 follow-up").
-4. `services/api/src/settings.ts` (`applySettings`), `services/api/src/orchestrator.ts` (`approve` job),
-   `services/cascade/src/cascade.ts` (A5 `verify`) and `services/cascade/src/gate.ts` (`storyGate`).
+4. `apps/api/src/settings.ts` (`applySettings`), `apps/api/src/orchestrator.ts` (`approve` job),
+   `packages/agents/src/cascade.ts` (A5 `verify`) and `packages/agents/src/gate.ts` (`storyGate`).
 
 ## How we work in this session
 
@@ -39,13 +39,13 @@ which one first.
   real/review specs (they start their own on :3310).
 - Hooks block `curl`, inline `fetch` in `node -e`, `sleep N; …` chains and anything mentioning `.env`. Put
   HTTP calls in a script file (`wait-health.mjs` pattern) and wait with an `until …; do sleep 5; done` loop.
-- Stopping a background `pnpm --filter @s2d/api start` leaves its node child on the port:
+- Stopping a background `pnpm --filter @narrata/api start` leaves its node child on the port:
   `Get-NetTCPConnection -LocalPort <port> -State Listen | % { Stop-Process -Id $_.OwningProcess -Force }`.
 - Heredocs with backslashes or quotes get mangled in the Bash tool; write edit scripts with the Write tool.
-- Model requests sometimes stall for minutes. `@s2d/llm` now times out (detective 60 s, others 4 min) and
+- Model requests sometimes stall for minutes. `@narrata/llm` now times out (detective 60 s, others 4 min) and
   retries once; `LLM_DEBUG=1` prints one timing line per request. Healthy detective steps take 2–12 s.
 - `API_FAKE=all API_FAKE_DELAY_MS=5000` makes fake steps slow enough to test reloads mid-run.
-- Untracked `services/frontend/public/yoyo-spinner-*.svg` and modified `yoyo-trick-*.svg` belong to another
+- Untracked `apps/web/public/yoyo-spinner-*.svg` and modified `yoyo-trick-*.svg` belong to another
   session: never commit them.
 
 ## Open items
@@ -60,14 +60,14 @@ input never ran. Offline today: `CI=1 LLM_OFFLINE=1 pnpm evals` → v1 cache mis
 **Plan to confirm with me (cost ~25–35 calls, more if A5 needs repairs):**
 ```
 . scripts/live-env.sh
-API_PORT=4402 RUNS_DIR=runs-live6b pnpm --filter @s2d/api start
+API_PORT=4402 RUNS_DIR=runs-live6b pnpm --filter @narrata/api start
 node scripts/live-e2e.mjs --api http://localhost:4402 --runs runs-live6b --out out/live-e2e-6b --only podpora,supplier_delay_causal
 ```
 Optional: `elektro_novak` (another ~15 calls) to complete the run-6 table.
 
 **Done when:** `CI=1 LLM_OFFLINE=1 pnpm evals` is 2/2; the three landing examples replay offline in the
-browser (`cd services/frontend; E2E_REAL=1 LLM_OFFLINE=1 E2E_CASE=<id> E2E_COMPANY="…" E2E_STORY="…" npx playwright test real`,
-texts in `services/frontend/lib/prompt.ts`); the offline harness replays podpora with 0 new calls; only the
+browser (`cd apps/web; E2E_REAL=1 LLM_OFFLINE=1 E2E_CASE=<id> E2E_COMPANY="…" E2E_STORY="…" npx playwright test real`,
+texts in `apps/web/lib/prompt.ts`); the offline harness replays podpora with 0 new calls; only the
 cache files a replay reads are committed (`LLM_CACHE_TRACE=<file>`); the run-6 report table is completed.
 
 ### 2. A5 still has to satisfy hypotheses the user switched off
@@ -85,7 +85,7 @@ end in `acceptGateMisses` instead of a failure, but the attempts are wasted).
 - Also filter the expectations shown to A5 in its prompt: the agent stops tuning for a dropped hypothesis,
   but every toggled run has new A5 keys.
 - At least one expectation must stay (empty gate = no story check): reject or warn in the UI.
-- Check the what-if path and the fake ports (`services/api/src/adapters/fake.ts`) for the same option.
+- Check the what-if path and the fake ports (`apps/api/src/adapters/fake.ts`) for the same option.
 
 **Done when:** an API integration test shows a disabled expectation does not fail the gate (fake ports or a
 `verify` spy); a cascade unit test shows the gate receives only kept ids; default approve keeps its cache

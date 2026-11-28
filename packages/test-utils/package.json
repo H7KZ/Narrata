@@ -1,5 +1,5 @@
 {
-  "name": "@s2d/test-utils",
+  "name": "@narrata/test-utils",
   "version": "0.0.0",
   "private": true,
   "type": "module",
