@@ -4,7 +4,6 @@
     "description": "Narrata turns a business story into linked tables in which that story really happened, and proves it. A student project at FIS VŠE."
   },
   "nav": {
-    "studio": "Generator",
     "gallery": "Gallery",
     "datasets": "My datasets",
     "teaching": "Teaching",
@@ -13,15 +12,10 @@
     "newStory": "New story",
     "openApp": "Open Narrata",
     "menu": "Menu",
-    "collapse": "Collapse panel",
-    "expand": "Expand panel"
+    "recent": "Recent"
   },
   "common": {
-    "affiliation": "Student project · FIS VŠE",
-    "theme": "Theme",
-    "light": "Light",
-    "dark": "Dark",
-    "system": "System",
+    "affiliation": "A student project at FIS VŠE",
     "language": "Language",
     "loading": "Loading…",
     "retry": "Try again",
@@ -30,7 +24,8 @@
     "delete": "Delete",
     "cancel": "Cancel",
     "save": "Save",
-    "datasets": "{count, plural, one {# dataset} other {# datasets}}"
+    "datasets": "{count, plural, one {# dataset} other {# datasets}}",
+    "close": "Close"
   },
   "llm": {
     "none": "No key: recorded examples only",
@@ -87,7 +82,11 @@
     "byokTitle": "Your own key, no account",
     "byokBody": "Narrata works with models from Anthropic, OpenAI, Google, Mistral, Groq, OpenRouter and your own OpenAI-compatible server. The key stays in your browser; the server holds it only encrypted while a job runs.",
     "fisTitle": "Made at FIS VŠE",
-    "fisBody": "Narrata is a student project of the Faculty of Informatics and Statistics, Prague University of Economics and Business. The code is open."
+    "fisBody": "Narrata is a student project of the Faculty of Informatics and Statistics, Prague University of Economics and Business. The code is open.",
+    "galleryAll": "Whole gallery",
+    "source": "Source code",
+    "heroLate": "late deliveries",
+    "heroRevenue": "revenue"
   },
   "settings": {
     "title": "Settings",
@@ -112,7 +111,7 @@
     "privacy1": "The key is kept in browser storage, not on the server.",
     "privacy2": "When a job starts it is sent in a header and kept encrypted (AES-256-GCM) while the job runs, then deleted.",
     "privacy3": "Model answers are cached for 30 days so the same step is not paid twice. The key is not in the cache.",
-    "appearance": "Appearance and language",
+    "appearance": "Language",
     "invalid": "Fill in the provider, model and key."
   },
   "gallery": {
@@ -125,9 +124,11 @@
   "datasets": {
     "title": "My datasets",
     "lede": "Stories you started in this browser. The server keeps them for 30 days.",
-    "empty": "Nothing here yet.",
+    "empty": "No datasets of your own yet",
     "emptyCta": "Write your first story",
-    "remove": "Remove from list"
+    "remove": "Remove from list",
+    "emptyBody": "Write a company story and Narrata generates the data from it. Or look at the finished examples in the gallery first.",
+    "emptyGallery": "Browse the gallery"
   },
   "studio": {
     "title": "Generator",
@@ -248,5 +249,21 @@
     "responses": "Responses",
     "contents": "Contents",
     "error": "The API description could not be loaded."
+  },
+  "chat": {
+    "suggestions": "Suggested questions",
+    "tryAsking": "Try asking:",
+    "view": "View",
+    "chat": "Chat",
+    "canvasCount": "Canvas ({count})",
+    "conversation": "Conversation",
+    "canvas": "Canvas",
+    "outputs": "Open outputs",
+    "emptyTitle": "The story draft, charts and tables will appear here.",
+    "emptyBody": "The agents are still working and will send results here.",
+    "message": "Message",
+    "working": "Working…",
+    "placeholder": "Ask: What if…?",
+    "send": "Send message"
   }
 }

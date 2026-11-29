@@ -617,7 +617,7 @@ export function datasetSurface(
         id: "hint",
         component: "Text",
         variant: "caption",
-        text: "◆ = bod příběhu: tady se křivka parametru ohnula. Metriky se pohnuly samy, přes řetězec procesů.",
+        text: "Žluté svislé čáry jsou body příběhu: tady se ohnula křivka parametru. Metriky se pohnuly samy, přes řetězec procesů.",
       },
       {
         id: "evidence",
@@ -656,14 +656,21 @@ export function datasetSurface(
 }
 
 /** `live`: also "Upravit křivky", which reopens the story editor to regenerate from this dataset. */
-export function readySurface(id: string, datasetId: string, demo = false, live = false): A2uiMessage {
+/** `explain`: the one-line "who is the detective" note, only under the first dataset (not each what-if). */
+export function readySurface(
+  id: string,
+  datasetId: string,
+  demo = false,
+  live = false,
+  explain = true,
+): A2uiMessage {
   return create(
     id,
     "Hotovo",
     "chat",
     [
       { id: "root", component: "Card", child: "col" },
-      { id: "col", component: "Column", gap: "sm", children: ["t", "row", "about"] },
+      { id: "col", component: "Column", gap: "sm", children: ["t", "row", ...(explain ? ["about"] : [])] },
       {
         id: "t",
         component: "Text",
@@ -674,7 +681,7 @@ export function readySurface(id: string, datasetId: string, demo = false, live =
         id: "about",
         component: "Text",
         variant: "caption",
-        text: "ⓘ **Detektiv** je druhý agent, který scénář ani příběh nezná. Dostane jen tabulky, sám píše SQL dotazy a hledá, co se v datech stalo a kdy. Pak jeho zjištění porovnáme s body příběhu: kolik jich našel (recall) a kolik jeho zjištění sedí (precision). Tím ověříme, že příběh je v datech opravdu čitelný. Trvá asi minutu.",
+        text: "**Detektiv** je druhý agent: scénář nezná, vidí jen tabulky a sám v nich SQL dotazy hledá, co se stalo. Jeho zjištění pak porovnáme s příběhem. Trvá asi minutu.",
       },
       {
         id: "detect",
@@ -756,7 +763,7 @@ export function detectiveSurface(id: string, d: DetectiveView, demo = false): A2
         id: "explain",
         component: "Text",
         variant: "caption",
-        text: "ⓘ Detektiv viděl jen tabulky, ne scénář. **Recall** = kolik bodů příběhu našel (správná věc, ±14 dní). **Precision** = kolik jeho zjištění odpovídá nějakému bodu příběhu; pravdivá zjištění o následcích se nepočítají, takže je to spodní odhad.",
+        text: "Detektiv viděl jen tabulky, ne scénář. **Recall** = kolik bodů příběhu našel (správná věc, ±14 dní). **Precision** = kolik jeho zjištění odpovídá nějakému bodu příběhu; pravdivá zjištění o následcích se nepočítají, takže je to spodní odhad.",
       },
       {
         id: "recall",

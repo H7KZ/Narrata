@@ -26,18 +26,20 @@ function GalleryCard({ item }: { item: GalleryItem }) {
     <li>
       <Link
         href={`/studio?s=${encodeURIComponent(item.sessionId)}`}
-        className="group flex h-full flex-col rounded-[var(--radius-panel)] border border-rule bg-surface p-5 transition-colors hover:border-teal"
+        className="group flex h-full flex-col rounded-[var(--radius-panel)] border border-rule bg-surface p-5 shadow-[var(--shadow-card)] transition-[border-color,box-shadow] hover:border-teal hover:shadow-[0_6px_20px_-10px_rgb(0_98_82/35%)]"
       >
         <div className="flex flex-wrap gap-1.5">
           {item.tags.map((tag) => (
             <Badge key={tag}>{tag}</Badge>
           ))}
         </div>
-        <h3 className="mt-3 text-lg font-semibold leading-snug text-ink">{item.title}</h3>
-        <p className="mt-2 line-clamp-4 text-sm leading-relaxed text-ink-soft">{item.summary}</p>
-        <div className="mt-auto flex items-center justify-between pt-5 text-sm">
+        <h3 className="mt-3 text-xl font-bold leading-snug text-ink">{item.title}</h3>
+        <p className="mt-2 line-clamp-4 text-[15px] leading-relaxed text-ink-soft">{item.summary}</p>
+        <div className="mt-auto flex items-center justify-between border-t border-rule pt-4 text-sm">
           <span className="text-slate">{tc("datasets", { count: item.datasets })}</span>
-          <span className="font-medium text-teal group-hover:underline">{t("open")}</span>
+          <span className="font-semibold text-teal underline-offset-4 group-hover:underline">
+            {t("open")}
+          </span>
         </div>
       </Link>
     </li>
@@ -61,11 +63,11 @@ export function GalleryGrid({ limit, className }: { limit?: number; className?: 
     );
   if (q.isError)
     return (
-      <div className="flex items-center gap-3 text-sm text-ink-soft">
+      <div className="flex items-center gap-3 text-[15px] text-ink-soft">
         {t("error")}
         <button
           type="button"
-          className="font-medium text-teal hover:underline"
+          className="font-semibold text-teal underline-offset-4 hover:underline"
           onClick={() => void q.refetch()}
         >
           {tc("retry")}

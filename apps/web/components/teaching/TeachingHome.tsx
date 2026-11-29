@@ -10,6 +10,7 @@ import { apiUrl } from "../../lib/api";
 import { useHistory } from "../../lib/history";
 import { manageLink, saveOwned, studentLink, teachingApi, useOwned, type ApiError } from "../../lib/teaching";
 import { useGallery } from "../gallery/GalleryGrid";
+import { StepList } from "../shell/AppShell";
 import { Button } from "../ui/button";
 import { Field, Input, Textarea } from "../ui/field";
 import { Select, Switch } from "../ui/primitives";
@@ -102,7 +103,7 @@ function CreateForm() {
   if (created)
     return (
       <div className="flex flex-col gap-5 rounded-[var(--radius-panel)] border border-teal/40 bg-teal-wash p-6">
-        <h2 className="text-xl font-semibold text-ink">{t("createdTitle")}</h2>
+        <h2 className="text-xl font-bold text-ink">{t("createdTitle")}</h2>
         <CopyField id="student-link" label={t("studentLink")} value={studentLink(created.id)} />
         <CopyField id="manage-link" label={t("manageLink")} value={manageLink(created.id, created.token)} />
         <p className="text-sm text-ink-soft">{t("manageWarning")}</p>
@@ -167,7 +168,7 @@ function CreateForm() {
       </Field>
       <div className="flex items-center gap-3">
         <Switch id="showScore" checked={showScore} onCheckedChange={setShowScore} />
-        <label htmlFor="showScore" className="text-sm text-ink">
+        <label htmlFor="showScore" className="text-[15px] text-ink">
           {t("showScore")}
         </label>
       </div>
@@ -205,34 +206,27 @@ export function TeachingHome() {
   return (
     <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_320px]">
       <section>
-        <h2 className="text-xl font-semibold text-ink">{t("createTitle")}</h2>
+        <h2 className="text-xl font-bold text-ink">{t("createTitle")}</h2>
         <div className="mt-5 max-w-2xl">
           <CreateForm />
         </div>
       </section>
       <aside className="flex flex-col gap-10">
+        <StepList
+          title={t("howTitle")}
+          steps={(["how1", "how2", "how3", "how4"] as const).map((k) => t(k))}
+        />
         <section>
-          <h2 className="text-base font-semibold text-ink">{t("howTitle")}</h2>
-          <ol className="mt-4 flex flex-col gap-3">
-            {(["how1", "how2", "how3", "how4"] as const).map((k, i) => (
-              <li key={k} className="grid grid-cols-[1.5rem_1fr] text-sm leading-relaxed text-ink-soft">
-                <span className="font-mono text-xs leading-6 text-slate">{i + 1}</span>
-                {t(k)}
-              </li>
-            ))}
-          </ol>
-        </section>
-        <section>
-          <h2 className="text-base font-semibold text-ink">{t("mine")}</h2>
+          <h2 className="text-lg font-bold text-ink">{t("mine")}</h2>
           {owned.length === 0 ? (
-            <p className="mt-3 text-sm text-slate">{t("mineEmpty")}</p>
+            <p className="mt-3 text-[15px] text-slate">{t("mineEmpty")}</p>
           ) : (
-            <ul className="mt-3 divide-y divide-rule rounded-[var(--radius-panel)] border border-rule bg-surface">
+            <ul className="mt-3 divide-y divide-rule overflow-hidden rounded-[var(--radius-panel)] border border-rule bg-surface">
               {owned.map((a) => (
                 <li key={a.id}>
                   <Link
                     href={`/vyuka/spravovat/${a.id}#t=${encodeURIComponent(a.token)}`}
-                    className="flex items-center justify-between gap-3 px-4 py-3 text-sm hover:bg-surface-2"
+                    className="flex items-center justify-between gap-3 px-4 py-3 text-sm transition-colors hover:bg-surface-2"
                   >
                     <span className="min-w-0">
                       <span className="block truncate font-medium text-ink">{a.title}</span>

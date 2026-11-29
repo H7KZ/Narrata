@@ -127,7 +127,7 @@ export function createMockSource(input: SessionInput, { speed = 1 } = {}): ChatS
     });
     if (stopped) return;
     emit({ type: "a2ui", message: datasetSurface(`dataset-${id}`, ds, true) });
-    emit({ type: "a2ui", message: readySurface(`ready-${id}`, id, true) });
+    emit({ type: "a2ui", message: readySurface(`ready-${id}`, id, true, false, datasets === 1) });
     emit({ type: "busy", step: null });
     emit({ type: "suggest", items: WHAT_IF_SUGGESTIONS });
     phase = "ready";

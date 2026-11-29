@@ -21,10 +21,12 @@ for (const p of PAGES)
 
 test("navigation rail reaches every section; the old /chat link redirects", async ({ page }) => {
   await page.goto("/studio");
-  for (const name of ["Galerie", "Moje datasety", "Výuka", "API", "Nastavení", "Generátor"]) {
+  for (const name of ["Galerie", "Moje datasety", "Výuka", "API", "Nastavení"]) {
     await page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name, exact: true }).click();
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   }
+  await page.getByRole("link", { name: "Nový příběh" }).first().click();
+  await expect(page.getByRole("heading", { level: 1, name: "Nový příběh" })).toBeVisible();
   await page.goto("/chat");
   await expect(page).toHaveURL(/\/studio$/);
 });
@@ -37,12 +39,13 @@ test("language switch to English and back", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: "Galerie" })).toBeVisible();
 });
 
-test("dark theme switches the palette", async ({ page }) => {
+test("white theme only: a dark OS preference leaves the page white", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/nastaveni");
-  await page.getByRole("radio", { name: "Tmavý" }).first().click();
-  await expect(page.locator("html")).toHaveClass(/dark/);
-  await page.getByRole("radio", { name: "Světlý" }).first().click();
-  await expect(page.locator("html")).not.toHaveClass(/dark/);
+  await expect(page.getByRole("heading", { level: 1, name: "Nastavení" })).toBeVisible();
+  const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  expect(bg).toBe("rgb(255, 255, 255)");
+  await expect(page.getByRole("radio", { name: "Tmavý" })).toHaveCount(0);
 });
 
 test("BYOK settings: saving a key shows it masked and sends headers with the next job", async ({ page }) => {

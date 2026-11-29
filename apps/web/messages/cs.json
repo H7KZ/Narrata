@@ -4,7 +4,6 @@
     "description": "Narrata převede příběh firmy na propojené tabulky, ve kterých se ten příběh opravdu stal, a dokáže to. Studentský projekt FIS VŠE."
   },
   "nav": {
-    "studio": "Generátor",
     "gallery": "Galerie",
     "datasets": "Moje datasety",
     "teaching": "Výuka",
@@ -13,15 +12,10 @@
     "newStory": "Nový příběh",
     "openApp": "Otevřít Narratu",
     "menu": "Menu",
-    "collapse": "Sbalit panel",
-    "expand": "Rozbalit panel"
+    "recent": "Nedávné"
   },
   "common": {
-    "affiliation": "Studentský projekt · FIS VŠE",
-    "theme": "Vzhled",
-    "light": "Světlý",
-    "dark": "Tmavý",
-    "system": "Podle systému",
+    "affiliation": "Studentský projekt FIS VŠE",
     "language": "Jazyk",
     "loading": "Načítám…",
     "retry": "Zkusit znovu",
@@ -30,7 +24,8 @@
     "delete": "Smazat",
     "cancel": "Zrušit",
     "save": "Uložit",
-    "datasets": "{count, plural, one {# dataset} few {# datasety} other {# datasetů}}"
+    "datasets": "{count, plural, one {# dataset} few {# datasety} other {# datasetů}}",
+    "close": "Zavřít"
   },
   "llm": {
     "none": "Bez klíče: jen nahrané ukázky",
@@ -87,7 +82,11 @@
     "byokTitle": "Vlastní klíč, žádný účet",
     "byokBody": "Narrata funguje s modely od Anthropicu, OpenAI, Googlu, Mistralu, Groqu, OpenRouteru i s vlastním OpenAI-kompatibilním serverem. Klíč zůstává ve vašem prohlížeči a server ho drží jen zašifrovaný po dobu běžící úlohy.",
     "fisTitle": "Vzniká na FIS VŠE",
-    "fisBody": "Narrata je studentský projekt Fakulty informatiky a statistiky Vysoké školy ekonomické v Praze. Kód je otevřený."
+    "fisBody": "Narrata je studentský projekt Fakulty informatiky a statistiky Vysoké školy ekonomické v Praze. Kód je otevřený.",
+    "galleryAll": "Celá galerie",
+    "source": "Zdrojový kód",
+    "heroLate": "zpožděné dodávky",
+    "heroRevenue": "tržby"
   },
   "settings": {
     "title": "Nastavení",
@@ -112,7 +111,7 @@
     "privacy1": "Klíč se ukládá v úložišti prohlížeče, ne na serveru.",
     "privacy2": "Při spuštění úlohy jde na server v hlavičce a po dobu běhu úlohy je zašifrovaný (AES-256-GCM). Po skončení se maže.",
     "privacy3": "Odpovědi modelu se 30 dní drží v mezipaměti, aby se stejný krok neplatil dvakrát. Klíč v ní není.",
-    "appearance": "Vzhled a jazyk",
+    "appearance": "Jazyk",
     "invalid": "Vyplňte poskytovatele, model a klíč."
   },
   "gallery": {
@@ -125,9 +124,11 @@
   "datasets": {
     "title": "Moje datasety",
     "lede": "Příběhy, které jste v tomto prohlížeči spustili. Server je drží 30 dní.",
-    "empty": "Zatím tu nic není.",
+    "empty": "Zatím žádné vlastní datasety",
     "emptyCta": "Napsat první příběh",
-    "remove": "Odebrat ze seznamu"
+    "remove": "Odebrat ze seznamu",
+    "emptyBody": "Napište příběh firmy a Narrata z něj vygeneruje data. Nebo si nejdřív prohlédněte hotové příklady v galerii.",
+    "emptyGallery": "Prohlédnout galerii"
   },
   "studio": {
     "title": "Generátor",
@@ -248,5 +249,21 @@
     "responses": "Odpovědi",
     "contents": "Obsah",
     "error": "Popis API se nepodařilo načíst."
+  },
+  "chat": {
+    "suggestions": "Návrhy otázek",
+    "tryAsking": "Zkuste se zeptat:",
+    "view": "Zobrazení",
+    "chat": "Chat",
+    "canvasCount": "Plátno ({count})",
+    "conversation": "Konverzace",
+    "canvas": "Plátno",
+    "outputs": "Otevřené výstupy",
+    "emptyTitle": "Tady se objeví návrh příběhu, grafy a tabulky.",
+    "emptyBody": "Agenti zatím pracují, výsledky sem pošlou sami.",
+    "message": "Zpráva",
+    "working": "Pracuji…",
+    "placeholder": "Zeptejte se: Co kdyby…?",
+    "send": "Odeslat zprávu"
   }
 }

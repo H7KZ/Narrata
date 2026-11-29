@@ -146,7 +146,7 @@ export function ApiReference() {
         <section className="flex flex-col gap-3">
           <h2 className="text-xl font-semibold text-ink">{t("quickstart")}</h2>
           <p className="max-w-[70ch] text-sm leading-relaxed text-ink-soft">{t("quickstartBody")}</p>
-          <pre className="overflow-x-auto rounded-[var(--radius-panel)] bg-ink p-4 font-mono text-xs leading-relaxed text-paper dark:bg-surface-2 dark:text-ink">
+          <pre className="overflow-x-auto rounded-[var(--radius-panel)] bg-ink p-4 font-mono text-xs leading-relaxed text-paper">
             {CURL}
           </pre>
           <p className="text-sm text-ink-soft">{t("events")}</p>

@@ -1,17 +1,12 @@
 /**
- * Chart palette (validated with the dataviz six checks: lightness band, chroma floor, CVD and
- * normal-vision separation, contrast; light on #fcfcfb, dark on #16213a). Fixed order, never cycled:
- * a 7th series folds into "Ostatní". Saffron is NOT a series colour: it is reserved for story markers.
+ * Chart palette on white, validated with the dataviz six checks (lightness band, chroma floor, CVD
+ * and normal-vision separation, contrast vs #ffffff). Fixed order, never cycled: a 7th series folds
+ * into "Ostatní". Slot 1 is the FIS VŠE green, slot 3 a darkened VŠE blue. Saffron is NOT a series
+ * colour: it is reserved for story markers.
  */
-export const SERIES = {
-  light: ["#008C7E", "#2B6CDF", "#C2410C", "#8E4FBF", "#4D7C0F", "#B8336A"],
-  dark: ["#1FA394", "#5B8BE8", "#E2693A", "#A77BD6", "#7DA22E", "#D65A8C"],
-} as const;
-
-export type Mode = "light" | "dark";
+export const SERIES = ["#009982", "#D9480F", "#0079B8", "#C2185B", "#5C8A12", "#8E4FBF"] as const;
 
 export interface ChartTheme {
-  mode: Mode;
   series: readonly string[];
   story: string;
   storyInk: string;
@@ -19,36 +14,21 @@ export interface ChartTheme {
   muted: string;
   grid: string;
   surface: string;
-  /** sequential ramp for heatmaps: surface-ish → teal */
+  /** sequential ramp for heatmaps: near-white → FIS green */
   ramp: readonly string[];
   font: string;
 }
 
-export const THEMES: Record<Mode, ChartTheme> = {
-  light: {
-    mode: "light",
-    series: SERIES.light,
-    story: "#e8a317",
-    storyInk: "#8a5d00",
-    ink: "#1b2a4a",
-    muted: "#5b6475",
-    grid: "#e4e7ed",
-    surface: "#ffffff",
-    ramp: ["#eef6f5", "#b9ddd8", "#6fb8ae", "#22907f", "#0a5f59"],
-    font: "IBM Plex Sans, system-ui, sans-serif",
-  },
-  dark: {
-    mode: "dark",
-    series: SERIES.dark,
-    story: "#f2b84b",
-    storyInk: "#f6cd7c",
-    ink: "#e6eaf2",
-    muted: "#98a2b6",
-    grid: "#26334f",
-    surface: "#16213a",
-    ramp: ["#1a2944", "#1d4a50", "#1f6e68", "#2b9a8e", "#6fd0c5"],
-    font: "IBM Plex Sans, system-ui, sans-serif",
-  },
+export const THEME: ChartTheme = {
+  series: SERIES,
+  story: "#e8a317",
+  storyInk: "#8a5d00",
+  ink: "#1d2322",
+  muted: "#636a68",
+  grid: "#e9edeb",
+  surface: "#ffffff",
+  ramp: ["#eef7f5", "#bfe3dc", "#73c2b4", "#1fa38d", "#006252"],
+  font: "Source Sans 3, system-ui, sans-serif",
 };
 
 /** Colour of series `i` (or its explicit palette slot); beyond the palette → muted (folded "other"). */

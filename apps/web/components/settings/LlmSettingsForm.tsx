@@ -1,6 +1,7 @@
 "use client";
 
-import { Eye, EyeOff, ShieldCheck, Trash2 } from "lucide-react";
+import { CircleCheck, Eye, EyeOff, KeyRound, ShieldCheck, Trash2 } from "lucide-react";
+import { cn } from "../../lib/cn";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -13,7 +14,7 @@ import {
   useLlmSettings,
   type ProviderId,
 } from "../../lib/llmSettings";
-import { LocaleSwitch, ThemeSwitch } from "../shell/controls";
+import { LocaleSwitch } from "../shell/controls";
 import { Button } from "../ui/button";
 import { Field, Input } from "../ui/field";
 import { Select, Switch } from "../ui/primitives";
@@ -59,9 +60,19 @@ export function LlmSettingsForm() {
     <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_300px]">
       <form onSubmit={submit} className="flex max-w-xl flex-col gap-5" noValidate>
         <p
-          className="rounded-[var(--radius-panel)] border border-rule bg-surface px-4 py-3 text-sm text-ink-soft"
+          className={cn(
+            "flex items-start gap-2.5 rounded-[var(--radius-panel)] border px-4 py-3 text-[15px]",
+            current
+              ? "border-teal/30 bg-teal-wash text-teal-strong"
+              : "border-rule bg-surface-2 text-ink-soft",
+          )}
           aria-live="polite"
         >
+          {current ? (
+            <CircleCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
+          ) : (
+            <KeyRound className="mt-0.5 size-4 shrink-0 text-slate" aria-hidden />
+          )}
           {current
             ? t("current", {
                 provider: PROVIDERS.find((p) => p.id === current.provider)?.label ?? current.provider,
@@ -141,8 +152,8 @@ export function LlmSettingsForm() {
         </Field>
         <div className="flex items-start gap-3">
           <Switch id="remember" checked={remember} onCheckedChange={setRemember} />
-          <label htmlFor="remember" className="text-sm">
-            <span className="font-medium text-ink">{t("remember")}</span>
+          <label htmlFor="remember" className="text-[15px]">
+            <span className="font-semibold text-ink">{t("remember")}</span>
             <span className="block text-slate">{t("rememberHint")}</span>
           </label>
         </div>
@@ -170,20 +181,19 @@ export function LlmSettingsForm() {
       </form>
       <aside className="flex flex-col gap-8">
         <section>
-          <h2 className="flex items-center gap-2 text-base font-semibold text-ink">
-            <ShieldCheck className="size-4 text-teal" />
+          <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
+            <ShieldCheck className="size-5 text-teal" aria-hidden />
             {t("privacyTitle")}
           </h2>
-          <ul className="mt-3 flex list-disc flex-col gap-2 pl-5 text-sm leading-relaxed text-ink-soft">
+          <ul className="mt-3 flex list-disc flex-col gap-2 pl-5 text-[15px] leading-relaxed text-ink-soft marker:text-fis">
             <li>{t("privacy1")}</li>
             <li>{t("privacy2")}</li>
             <li>{t("privacy3")}</li>
           </ul>
         </section>
         <section>
-          <h2 className="text-base font-semibold text-ink">{t("appearance")}</h2>
+          <h2 className="text-lg font-bold text-ink">{t("appearance")}</h2>
           <div className="mt-3 flex flex-wrap items-center gap-3">
-            <ThemeSwitch />
             <LocaleSwitch />
           </div>
         </section>

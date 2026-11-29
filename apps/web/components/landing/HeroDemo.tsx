@@ -1,3 +1,5 @@
+import { SERIES } from "../charts/theme";
+
 /**
  * The product in one picture: a story sentence, the moment it takes effect (saffron marker), the
  * curves that follow from it, and the rows of a real table where it shows. Drawn once on load.
@@ -29,10 +31,20 @@ const ROWS = [
   { id: "delivery-000452", date: "2025-03-10", supplier: "Elmont a.s.", delay: 9, story: true },
 ];
 
-export function HeroDemo({ story, caption }: { story: string; caption: string }) {
+export function HeroDemo({
+  story,
+  caption,
+  lateLabel,
+  revenueLabel,
+}: {
+  story: string;
+  caption: string;
+  lateLabel: string;
+  revenueLabel: string;
+}) {
   return (
-    <figure className="relative rounded-[var(--radius-panel)] border border-rule bg-surface p-5">
-      <blockquote className="max-w-sm border-l-2 border-saffron pl-3 text-sm leading-relaxed text-ink">
+    <figure className="relative rounded-[var(--radius-panel)] border border-rule bg-surface p-5 shadow-[0_1px_2px_rgb(29_35_34/4%),0_8px_32px_-12px_rgb(29_35_34/12%)]">
+      <blockquote className="max-w-sm border-l-[3px] border-saffron pl-3 text-[15px] leading-relaxed text-ink">
         „{story}“
       </blockquote>
       <svg
@@ -51,7 +63,8 @@ export function HeroDemo({ story, caption }: { story: string; caption: string })
           fill="none"
           strokeWidth="2.5"
           strokeLinejoin="round"
-          className="hero-line stroke-saffron-ink"
+          stroke={SERIES[1]}
+          className="hero-line"
           pathLength={1}
         />
         <polyline
@@ -59,17 +72,18 @@ export function HeroDemo({ story, caption }: { story: string; caption: string })
           fill="none"
           strokeWidth="2.5"
           strokeLinejoin="round"
-          className="hero-line hero-line-2 stroke-teal"
+          stroke={SERIES[0]}
+          className="hero-line hero-line-2"
           pathLength={1}
         />
-        <text x={W - 4} y={H - 145} textAnchor="end" className="fill-saffron-ink text-[12px]">
-          zpožděné dodávky
+        <text x={W - 4} y={H - 145} textAnchor="end" className="fill-ink-soft text-[13px] font-semibold">
+          {lateLabel}
         </text>
-        <text x={W - 4} y={H - 64} textAnchor="end" className="fill-teal text-[12px]">
-          tržby
+        <text x={W - 4} y={H - 70} textAnchor="end" className="fill-ink-soft text-[13px] font-semibold">
+          {revenueLabel}
         </text>
       </svg>
-      <table className="mt-4 w-full border-collapse font-mono text-[11.5px]">
+      <table className="mt-4 w-full border-collapse font-mono text-xs">
         <caption className="sr-only">delivery</caption>
         <thead>
           <tr className="text-left text-slate">
@@ -90,7 +104,7 @@ export function HeroDemo({ story, caption }: { story: string; caption: string })
           ))}
         </tbody>
       </table>
-      <figcaption className="mt-3 text-sm text-slate">{caption}</figcaption>
+      <figcaption className="mt-3 text-sm text-ink-soft">{caption}</figcaption>
       <style>{`
         .hero-line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: hero-draw 1.4s var(--ease-out-soft) .2s forwards; }
         .hero-line-2 { animation-delay: .7s; }

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
+import { IBM_Plex_Mono, Source_Sans_3, Titillium_Web } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
@@ -8,15 +8,16 @@ import "./globals.css";
 import "./a2ui.css";
 import "./chat.css";
 
-const display = Bricolage_Grotesque({
+/* The typefaces of the FIS VŠE website: Titillium Web for headings, Source Sans for text. */
+const display = Titillium_Web({
   subsets: ["latin", "latin-ext"],
-  weight: ["500", "600", "700"],
-  variable: "--font-bricolage",
+  weight: ["600", "700"],
+  variable: "--font-titillium",
 });
-const sans = IBM_Plex_Sans({
+const sans = Source_Sans_3({
   subsets: ["latin", "latin-ext"],
-  weight: ["400", "500", "600"],
-  variable: "--font-plex-sans",
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-source-sans",
 });
 const mono = IBM_Plex_Mono({
   subsets: ["latin", "latin-ext"],
@@ -34,21 +35,12 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f5f6f8" },
-    { media: "(prefers-color-scheme: dark)", color: "#0e1626" },
-  ],
-};
+export const viewport: Viewport = { themeColor: "#ffffff", colorScheme: "light" };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const locale = await getLocale();
   return (
-    <html
-      lang={locale}
-      suppressHydrationWarning
-      className={`${display.variable} ${sans.variable} ${mono.variable}`}
-    >
+    <html lang={locale} className={`${display.variable} ${sans.variable} ${mono.variable}`}>
       <body className="min-h-dvh font-sans antialiased">
         <NextIntlClientProvider>
           <Providers>{children}</Providers>

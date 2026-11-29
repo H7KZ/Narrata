@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { barOptions, escapeHtml, heatmapOptions, lineOptions } from "../../components/charts/options";
-import { THEMES } from "../../components/charts/theme";
+import { THEME } from "../../components/charts/theme";
 
-const light = THEMES.light;
+const light = THEME;
 const data = [
   { day: "2026-03-01", a: 1, b: "2" },
   { day: "2026-03-02", a: 3, b: null },

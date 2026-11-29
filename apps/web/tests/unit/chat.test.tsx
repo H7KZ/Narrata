@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { ChatWorkspace } from "../../components/chat/ChatWorkspace";
 import { validateComponents } from "../../lib/a2ui/catalog";
 import { createMockSource } from "../support/mockSource";
@@ -7,6 +7,7 @@ import { LOADING_PHRASES, phraseAt } from "../../lib/chat/phrases";
 import type { SourceEvent } from "../../lib/chat/types";
 import { forget, loadHistory, remember } from "../../lib/history";
 import { EXAMPLES } from "../../lib/prompt";
+import { renderCs } from "../support/intl";
 
 const input = { company: EXAMPLES[0].company, story: EXAMPLES[0].story };
 const created = (events: SourceEvent[]) =>
@@ -73,27 +74,20 @@ describe("mock demo workflow", () => {
 });
 
 describe("chat workspace", () => {
-  it("thread layout: thinking, story panel inline, approving generates the dataset", async () => {
-    render(<ChatWorkspace source={createMockSource(input, { speed: 0 })} title={input.company} />);
-    expect(await screen.findByRole("region", { name: "Návrh příběhu" })).toBeInTheDocument();
+  it("story draft opens in a canvas tab; approving generates the dataset tab and the ready card", async () => {
+    renderCs(<ChatWorkspace source={createMockSource(input, { speed: 0 })} title={input.company} />);
+    expect(await screen.findByRole("tab", { name: "Návrh příběhu", selected: true })).toBeInTheDocument();
     fireEvent.click(await screen.findByRole("button", { name: "Generovat data" }));
-    expect(await screen.findByRole("region", { name: "Dataset dat1" })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: "Dataset dat1", selected: true })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /(Spustit|Ukázat) detektiva/ })).toBeInTheDocument();
   });
 
-  it("split layout puts big surfaces in canvas tabs", async () => {
-    render(<ChatWorkspace source={createMockSource(input, { speed: 0 })} title="x" layout="split" />);
-    expect(await screen.findByRole("tab", { name: "Návrh příběhu", selected: true })).toBeInTheDocument();
-  });
-
-  it("inspector layout logs every A2UI message and shows data models", async () => {
-    render(<ChatWorkspace source={createMockSource(input, { speed: 0 })} title="x" layout="inspector" />);
-    await screen.findByRole("region", { name: "Návrh příběhu" });
-    expect(screen.getByRole("tab", { name: /^Zprávy/ })).toBeInTheDocument();
-    expect(screen.getAllByText("createSurface").length).toBeGreaterThan(0);
-    const [json] = screen.getAllByRole("button", { name: "JSON" });
-    if (json) fireEvent.click(json);
-    expect(screen.getByRole("tab", { name: "Data model", selected: true })).toBeInTheDocument();
+  it("chat and canvas are labelled regions; the canvas shows an empty state before any output", () => {
+    const silent = { demo: true, start: () => () => undefined, send: () => undefined };
+    renderCs(<ChatWorkspace source={silent} title="x" />);
+    expect(screen.getByRole("region", { name: "Konverzace" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Plátno" })).toBeInTheDocument();
+    expect(screen.getByText("Tady se objeví návrh příběhu, grafy a tabulky.")).toBeInTheDocument();
   });
 });
 
@@ -115,33 +109,35 @@ describe("history and loading copy", () => {
   });
 });
 
-describe("thread extras (run-4 follow-up)", () => {
-  it("quick replies sit at the end of the thread, not in the composer; what-if adds a compare tab", async () => {
-    const { container } = render(
+describe("thread extras", () => {
+  it("quick replies sit at the end of the chat thread, not in the composer; what-if adds a compare tab", async () => {
+    const { container } = renderCs(
       <ChatWorkspace source={createMockSource(input, { speed: 0 })} title={input.company} />,
     );
     fireEvent.click(await screen.findByRole("button", { name: "Generovat data" }));
-    await screen.findByRole("region", { name: "Dataset dat1" });
+    await screen.findByRole("tab", { name: "Dataset dat1" });
     const [quick] = await screen.findAllByRole("button", { name: /Co kdyby/ });
     if (!quick) throw new Error("no quick reply");
-    expect(container.querySelector(".thread-col")?.contains(quick)).toBe(true);
+    expect(container.querySelector(".chat-col .thread")?.contains(quick)).toBe(true);
     expect(container.querySelector(".composer")?.querySelector(".suggest")).toBeNull();
-    expect(screen.getByText(/Detektiv\*\*|druhý agent/)).toBeInTheDocument();
+    // the detective note is explained once, under the first dataset only
+    expect(screen.getAllByText(/druhý agent/)).toHaveLength(1);
     fireEvent.click(quick);
-    const ds2 = await screen.findByRole("region", { name: "Dataset dat2" });
-    expect(ds2.querySelector('[role="tab"]:last-child')?.textContent).toBe("Porovnání s dat1");
+    await screen.findByRole("tab", { name: "Dataset dat2", selected: true });
+    const ds2 = screen.getByRole("region", { name: "Plátno" });
+    await vi.waitFor(() => {
+      expect(ds2.querySelector('.a2-tablist [role="tab"]:last-child')?.textContent).toBe("Porovnání s dat1");
+    });
+    expect(screen.getAllByText(/druhý agent/)).toHaveLength(1);
   });
 
-  it("Otevřít data scrolls to and flashes the dataset panel", async () => {
-    const { container } = render(
-      <ChatWorkspace source={createMockSource(input, { speed: 0 })} title={input.company} />,
-    );
+  it("Otevřít data switches the canvas back to that dataset", async () => {
+    renderCs(<ChatWorkspace source={createMockSource(input, { speed: 0 })} title={input.company} />);
     fireEvent.click(await screen.findByRole("button", { name: "Generovat data" }));
-    const panel = await screen.findByRole("region", { name: "Dataset dat1" });
+    await screen.findByRole("tab", { name: "Dataset dat1", selected: true });
+    fireEvent.click(screen.getByRole("tab", { name: "Návrh příběhu" }));
+    expect(screen.getByRole("tab", { name: "Návrh příběhu", selected: true })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Otevřít data" }));
-    await vi.waitFor(() => {
-      expect(panel.classList.contains("flash")).toBe(true);
-    });
-    expect(container).toBeTruthy();
+    expect(await screen.findByRole("tab", { name: "Dataset dat1", selected: true })).toBeInTheDocument();
   });
 });
