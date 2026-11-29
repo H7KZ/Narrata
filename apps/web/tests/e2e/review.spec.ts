@@ -38,3 +38,19 @@ test("review a gallery session", async ({ page }) => {
   ).toBeVisible();
   await shot(page, "gallery-session");
 });
+
+test("a laptop width with the nav rail shows one pane at a time instead of a cramped split", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await page.goto("/galerie");
+  await page
+    .getByRole("link", { name: /Otevřít dataset/ })
+    .first()
+    .click();
+  await expect(page.getByRole("button", { name: "Chat", pressed: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Plátno" })).toBeHidden();
+  await page.getByRole("button", { name: /^Plátno/ }).click();
+  await expect(page.getByRole("region", { name: "Plátno" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Konverzace" })).toBeHidden();
+});
