@@ -29,3 +29,5 @@ runs-*/
 .worktrees/
 .DS_Store
 data/
+__pycache__/
+*.pyc
