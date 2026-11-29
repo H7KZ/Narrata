@@ -106,7 +106,8 @@ commit `a3f748f`) with an archive banner (`deployment/hackathon/overlay`). It is
 compose project `narrata-hackathon`: no API, database or LLM key, only the recorded demos
 (`/chat?demo=1`). Deploy or redeploy with the manual **Hackathon archive** workflow. One-time DNS: a
 proxied `A`/`AAAA` record `hackathon27112026` in the `jankominek.com` zone, pointing at the VPS like
-`narrata`.
+`narrata`. Cloudflare caches the prerendered pages (`s-maxage` of a year), so after a redeploy with a
+different image purge the cache for that host.
 
 ## Known gap
 

@@ -20,7 +20,7 @@ on:
         description: Commit of the hackathon version (a3f748f = last commit before the Narrata rewrite)
         required: true
         type: string
-        default: a3f748f
+        default: a3f748f8e00d262523049c24bae586a41696c5c9
       domain:
         description: Public host name
         required: true
@@ -53,7 +53,7 @@ jobs:
           REF: ${{ inputs.ref }}
           DOMAIN: ${{ inputs.domain }}
         run: |
-          [[ "$REF" =~ ^[0-9a-f]{7,40}$ ]] || { echo '::error::ref must be a commit SHA'; exit 1; }
+          [[ "$REF" =~ ^[0-9a-f]{40}$ ]] || { echo '::error::ref must be a full 40-character commit SHA'; exit 1; }
           [[ "$DOMAIN" =~ ^[a-z0-9-]+\.jankominek\.com$ ]] || { echo '::error::domain must be a flat *.jankominek.com name'; exit 1; }
       - name: Check out controller
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -74,7 +74,8 @@ jobs:
           cp -R controller/deployment/hackathon src/hackathon-archive
           sha="$(git -C src rev-parse HEAD)"
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GH_ACTOR" --password-stdin >/dev/null
-          docker build -t "$IMAGE:$sha" -t "$IMAGE:latest" -f src/hackathon-archive/Dockerfile src
+          # The source label links the new GHCR package to this repository, so GITHUB_TOKEN may push it.
+          docker build -t "$IMAGE:$sha" -t "$IMAGE:latest"             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"             --label "org.opencontainers.image.revision=$sha"             -f src/hackathon-archive/Dockerfile src
           docker push -q "$IMAGE:$sha"
           docker push -q "$IMAGE:latest"
           digest="$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$sha")"
@@ -139,5 +140,5 @@ jobs:
           if [[ "$code" == 200 ]]; then
             echo "https://$DOMAIN is live" >>"$GITHUB_STEP_SUMMARY"
           else
-            echo "::warning::https://$DOMAIN answered ${code:-nothing}; check the Cloudflare DNS record"
+            echo "::warning::https://$DOMAIN answered ${code:-nothing} to the runner (Cloudflare may challenge GitHub runners; 5xx or nothing: check the DNS record and the container)"
           fi
