@@ -102,7 +102,10 @@ def promotion(repository, selected, run_id):
         require(isinstance(source, str) and re.fullmatch(r"[a-f0-9]{40}", source), "invalid qualification source")
         require(resolve(source) == source, "qualification source absent from repository")
         require(run.get("head_sha") == source, "qualification source does not match the run's commit")
-        on_main = subprocess.run(["git", "merge-base", "--is-ancestor", source, resolve("main")], capture_output=True)
+        # Fully qualified: a tag named "main" must not stand in for the branch.
+        subprocess.run(["git", "fetch", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main"], check=True, capture_output=True)
+        main = command("git", "rev-parse", "--verify", "--end-of-options", "refs/remotes/origin/main^{commit}")
+        on_main = subprocess.run(["git", "merge-base", "--is-ancestor", "--end-of-options", source, main], capture_output=True)
         require(on_main.returncode == 0, "qualification source is not on main")
         validate_images(document.get("services"))
         require(not selected or source == selected, "qualification source does not match selected ref")
