@@ -8,13 +8,16 @@ import type {
   AssignmentCreated,
   AssignmentManage,
   AssignmentPublic,
+  OwnSubmission,
   SubmissionCreate,
   SubmissionResult,
+  SubmissionReview,
 } from "@narrata/schema/teaching";
 import type { TableInfo, TablePreview } from "@narrata/schema/evidence";
 import { apiUrl } from "./api";
+import { downloadFile } from "./download";
 
-export type ApiError = { message: string; errors?: { path: string; message: string }[] };
+export type ApiError = { message: string; status?: number; errors?: { path: string; message: string }[] };
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`${apiUrl()}${path}`, {
@@ -27,6 +30,7 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!res.ok) {
     const err: ApiError = {
       message: body?.error ?? body?.errors?.[0]?.message ?? `HTTP ${String(res.status)}`,
+      status: res.status,
       ...(body?.errors ? { errors: body.errors } : {}),
     };
     throw Object.assign(new Error(err.message), err);
@@ -59,6 +63,20 @@ export const teachingApi = {
       method: "POST",
       headers: { "x-manage-token": token },
       body: JSON.stringify({ revealed }),
+    }),
+  own: (id: string, sid: string, receipt: string) =>
+    call<OwnSubmission>(`/assignments/${encodeURIComponent(id)}/submissions/${encodeURIComponent(sid)}`, {
+      headers: { "x-receipt-token": receipt },
+    }),
+  review: (id: string, token: string, sid: string, review: SubmissionReview) =>
+    call<SubmissionReview>(
+      `/assignments/${encodeURIComponent(id)}/submissions/${encodeURIComponent(sid)}/review`,
+      { method: "PUT", headers: { "x-manage-token": token }, body: JSON.stringify(review) },
+    ),
+  /** The token goes in a header, so the CSV is fetched and saved as a blob (never a URL with a secret). */
+  downloadResults: (id: string, token: string) =>
+    downloadFile(`${apiUrl()}/assignments/${encodeURIComponent(id)}/results.csv`, {
+      headers: { "x-manage-token": token },
     }),
   remove: (id: string, token: string) =>
     call<undefined>(`/assignments/${encodeURIComponent(id)}`, {
@@ -119,3 +137,46 @@ export const studentLink = (id: string) =>
   `${typeof window === "undefined" ? "" : window.location.origin}/vyuka/a/${id}`;
 export const manageLink = (id: string, token: string) =>
   `${typeof window === "undefined" ? "" : window.location.origin}/vyuka/spravovat/${id}#t=${encodeURIComponent(token)}`;
+
+// ---------- student: receipt and draft in this browser ----------
+
+/** Read and write localStorage without ever throwing (private mode, full quota, blocked storage). */
+function readJson(key: string): unknown {
+  try {
+    const raw = typeof window === "undefined" ? null : window.localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as unknown) : null;
+  } catch {
+    return null;
+  }
+}
+function writeJson(key: string, value: unknown): void {
+  try {
+    if (value === null) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // storage unavailable: the work simply is not kept
+  }
+}
+
+export type Receipt = { id: string; token: string; at: string };
+const receiptKey = (assignmentId: string) => `narrata.receipt.${assignmentId}`;
+
+export const loadReceipt = (assignmentId: string): Receipt | null => {
+  const r = readJson(receiptKey(assignmentId)) as Receipt | null;
+  return r && typeof r.id === "string" && typeof r.token === "string" ? r : null;
+};
+export const saveReceipt = (assignmentId: string, r: Receipt | null) => {
+  writeJson(receiptKey(assignmentId), r);
+};
+
+export type DraftFinding = { claim: string; start: string; affected: string };
+export type Draft = { name: string; findings: DraftFinding[]; savedAt: string };
+const draftKey = (assignmentId: string) => `narrata.draft.${assignmentId}`;
+
+export const loadDraft = (assignmentId: string): Draft | null => {
+  const d = readJson(draftKey(assignmentId)) as Draft | null;
+  return d && typeof d.name === "string" && Array.isArray(d.findings) && d.findings.length > 0 ? d : null;
+};
+export const saveDraft = (assignmentId: string, d: Draft | null) => {
+  writeJson(draftKey(assignmentId), d);
+};

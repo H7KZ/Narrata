@@ -12,6 +12,8 @@ import type { TableInfo, TablePreview } from "@narrata/schema/evidence";
 import { Scenario } from "@narrata/schema/scenario";
 import {
   StudentFinding,
+  SubmissionReview,
+  type OwnSubmission,
   type AssignmentCreate,
   type AssignmentCreated,
   type AssignmentManage,
@@ -34,10 +36,32 @@ export class ClosedError extends Error {
   override name = "ClosedError";
 }
 
+/** Well-formed but inconsistent input (e.g. a verdict count that does not match the findings). */
+export class InvalidError extends Error {
+  override name = "InvalidError";
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 const today = () => new Date().toISOString().slice(0, 10);
 const iso = (v: unknown) => (v instanceof Date ? v.toISOString() : String(v));
+
+/** Constant-time comparison of a presented secret with a stored SHA-256. */
+function matches(token: string | undefined, stored: string | null): boolean {
+  if (!token || !stored) return false;
+  const given = Buffer.from(hash(token), "hex");
+  const want = Buffer.from(stored, "hex");
+  return given.length === want.length && timingSafeEqual(given, want);
+}
+
+/** A CSV cell: quoted, and a leading = + - @ neutralised so a spreadsheet never runs it as a formula. */
+export function csvCell(v: string | number | null | undefined): string {
+  let s = v === null || v === undefined ? "" : String(v);
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  return `"${s.replace(/"/g, '""')}"`;
+}
+
+const parseReview = (v: unknown) => (v === null || v === undefined ? null : SubmissionReview.parse(v));
 
 export interface TeachingDeps {
   db: Db;
@@ -63,6 +87,7 @@ export function teaching(deps: TeachingDeps) {
   async function story(r: { session_id: string; dataset_id: string }) {
     const sc = Scenario.parse(await datasets.scenario(r.session_id, r.dataset_id));
     return sc.storyPoints.map((p) => ({
+      id: p.id,
       title: p.title,
       description: p.description,
       start: p.start,
@@ -87,11 +112,21 @@ export function teaching(deps: TeachingDeps) {
 
   async function authorize(id: string, token: string | undefined) {
     const r = await row(id);
-    const given = Buffer.from(hash(token ?? ""), "hex");
-    const stored = Buffer.from(r.manage_hash, "hex");
-    if (!token || given.length !== stored.length || !timingSafeEqual(given, stored))
-      throw new ForbiddenError("Neplatný odkaz pro správu zadání.");
+    if (!matches(token, r.manage_hash)) throw new ForbiddenError("Neplatný odkaz pro správu zadání.");
     return r;
+  }
+
+  /** A submission of this assignment, or 404 (never another assignment's, whatever the token). */
+  async function submission(id: string, sid: string) {
+    if (!UUID.test(sid)) throw new NotFoundError("Odevzdání neexistuje.");
+    const s = await db
+      .selectFrom("submissions")
+      .selectAll()
+      .where("id", "=", sid)
+      .where("assignment_id", "=", id)
+      .executeTakeFirst();
+    if (!s) throw new NotFoundError("Odevzdání neexistuje.");
+    return s;
   }
 
   async function dbPath(r: { session_id: string; dataset_id: string }) {
@@ -154,6 +189,7 @@ export function teaching(deps: TeachingDeps) {
       const findings: Finding[] = input.findings.map((f) => ({ ...f, supportingSql: "" }));
       const { score } = await ports.dataer.score(await dbPath(r), { narrative: "", findings });
       const submissionId = randomUUID();
+      const receiptToken = randomBytes(24).toString("base64url");
       await db
         .insertInto("submissions")
         .values({
@@ -162,9 +198,50 @@ export function teaching(deps: TeachingDeps) {
           name: input.name,
           findings: JSON.stringify(input.findings),
           score: JSON.stringify(score),
+          receipt_hash: hash(receiptToken),
         })
         .execute();
-      return { id: submissionId, score: r.show_score || isRevealed(r) ? score : null };
+      return { id: submissionId, score: r.show_score || isRevealed(r) ? score : null, receiptToken };
+    },
+
+    /** The student's own submission, proven by the receipt token; the review only after the reveal. */
+    async own(id: string, sid: string, receipt: string | undefined): Promise<OwnSubmission> {
+      const r = await row(id);
+      const s = await submission(id, sid);
+      if (!matches(receipt, s.receipt_hash)) throw new ForbiddenError("Neplatné potvrzení odevzdání.");
+      const revealed = isRevealed(r);
+      return {
+        id: s.id,
+        name: s.name,
+        createdAt: iso(s.created_at),
+        findings: StudentFinding.array().parse(s.findings),
+        score: r.show_score || revealed ? DetectiveScore.parse(s.score) : null,
+        review: revealed ? parseReview(s.review) : null,
+      };
+    },
+
+    /** The lecturer's rating of one submission (replaces an earlier one). */
+    async review(
+      id: string,
+      token: string | undefined,
+      sid: string,
+      input: SubmissionReview,
+    ): Promise<SubmissionReview> {
+      await authorize(id, token);
+      const s = await submission(id, sid);
+      const findings = StudentFinding.array().parse(s.findings);
+      if (input.verdicts.length !== findings.length)
+        throw new InvalidError(
+          `Hodnocení má ${String(input.verdicts.length)} verdiktů, odevzdání má ${String(findings.length)} zjištění.`,
+        );
+      if (input.points !== null && input.maxPoints !== null && input.points > input.maxPoints)
+        throw new InvalidError("Body nesmí být víc než maximum.");
+      await db
+        .updateTable("submissions")
+        .set({ review: JSON.stringify(input), reviewed_at: new Date() })
+        .where("id", "=", sid)
+        .execute();
+      return input;
     },
 
     async manage(id: string, token: string | undefined): Promise<AssignmentManage> {
@@ -185,7 +262,47 @@ export function teaching(deps: TeachingDeps) {
           createdAt: iso(s.created_at),
           findings: StudentFinding.array().parse(s.findings),
           score: DetectiveScore.parse(s.score),
+          review: parseReview(s.review),
+          reviewedAt: s.reviewed_at ? iso(s.reviewed_at) : null,
         })),
+      };
+    },
+
+    /** All submissions as CSV (UTF-8 with BOM, so Czech Excel opens it right). */
+    async resultsCsv(id: string, token: string | undefined): Promise<{ filename: string; body: string }> {
+      const m = await this.manage(id, token);
+      const head = [
+        "jméno",
+        "odevzdáno",
+        "nalezené body příběhu",
+        "recall",
+        "precision",
+        "body",
+        "max. bodů",
+        "přijatá zjištění",
+        "zamítnutá zjištění",
+        "komentář",
+      ];
+      const lines = m.submissions.map((s) => {
+        const v = s.review?.verdicts ?? [];
+        return [
+          s.name,
+          s.createdAt,
+          new Set(s.score.matched.map((x) => x.storyPointId)).size,
+          s.score.recall.toFixed(2),
+          s.score.precision.toFixed(2),
+          s.review?.points ?? "",
+          s.review?.maxPoints ?? "",
+          v.filter((x) => x === "accepted").length,
+          v.filter((x) => x === "rejected").length,
+          s.review?.comment ?? "",
+        ]
+          .map(csvCell)
+          .join(",");
+      });
+      return {
+        filename: `narrata-vysledky-${id.slice(0, 8)}.csv`,
+        body: `\uFEFF${[head.map(csvCell).join(","), ...lines].join("\r\n")}\r\n`,
       };
     },
 

@@ -148,3 +148,109 @@ describe("Výuka: assignments", { timeout: 120_000 }, () => {
     expect((await h.app.request(`/assignments/${id}`)).status).toBe(404);
   });
 });
+
+describe("Výuka: lecturer review and the student's receipt", { timeout: 120_000 }, () => {
+  const put = (path: string, body: unknown, headers: Record<string, string> = {}) =>
+    h.app.request(path, {
+      method: "PUT",
+      body: JSON.stringify(body),
+      headers: { "content-type": "application/json", ...headers },
+    });
+  const twoFindings = {
+    name: "Karel",
+    findings: [
+      { claim: "První", entities: [], start: "2025-01-01" },
+      { claim: "Druhé", entities: [], start: "2025-02-01" },
+    ],
+  };
+  const review = { points: 7, maxPoints: 10, verdicts: ["accepted", "rejected"], comment: "Dobrá práce" };
+
+  it("a lecturer reviews a submission; the student reads it back only with the receipt, after the reveal", async () => {
+    const { id, manageToken } = await createAssignment({ showScore: false });
+    const sub = (await (await post(`/assignments/${id}/submissions`, twoFindings)).json()) as {
+      id: string;
+      receiptToken: string;
+    };
+    expect(sub.receiptToken.length).toBeGreaterThan(20);
+    const own = (receipt?: string) =>
+      h.app.request(`/assignments/${id}/submissions/${sub.id}`, {
+        headers: receipt ? { "x-receipt-token": receipt } : {},
+      });
+
+    expect((await own()).status).toBe(403);
+    expect((await own("nope")).status).toBe(403);
+    const before = (await (await own(sub.receiptToken)).json()) as {
+      findings: unknown[];
+      score: unknown;
+      review: unknown;
+    };
+    expect(before.findings).toHaveLength(2);
+    expect(before.score).toBeNull(); // scores are hidden in this assignment
+
+    const reviewPath = `/assignments/${id}/submissions/${sub.id}/review`;
+    expect((await put(reviewPath, review)).status).toBe(403);
+    expect((await put(reviewPath, review, { "x-manage-token": "nope" })).status).toBe(403);
+    const auth = { "x-manage-token": manageToken };
+    expect((await put(reviewPath, { ...review, verdicts: ["accepted"] }, auth)).status).toBe(400);
+    expect((await put(reviewPath, { ...review, points: 11 }, auth)).status).toBe(400);
+    expect((await put(reviewPath, review, auth)).status).toBe(200);
+
+    const manage = (await (await h.app.request(`/assignments/${id}/manage`, { headers: auth })).json()) as {
+      submissions: { review: unknown; reviewedAt: string | null }[];
+      story: { id: string }[];
+    };
+    expect(manage.submissions[0]?.review).toEqual(review);
+    expect(manage.submissions[0]?.reviewedAt).not.toBeNull();
+    expect(manage.story[0]?.id).toBeTruthy();
+
+    // the review stays with the lecturer until the story is revealed
+    expect(((await (await own(sub.receiptToken)).json()) as { review: unknown }).review).toBeNull();
+    await post(`/assignments/${id}/reveal`, { revealed: true }, auth);
+    const after = (await (await own(sub.receiptToken)).json()) as { review: unknown; score: unknown };
+    expect(after.review).toEqual(review);
+    expect(after.score).not.toBeNull();
+  });
+
+  it("a token never reaches another assignment's submission", async () => {
+    const a = await createAssignment();
+    const b = await createAssignment();
+    const sub = (await (await post(`/assignments/${a.id}/submissions`, twoFindings)).json()) as {
+      id: string;
+      receiptToken: string;
+    };
+    const res = await put(`/assignments/${b.id}/submissions/${sub.id}/review`, review, {
+      "x-manage-token": b.manageToken,
+    });
+    expect(res.status).toBe(404);
+    expect(
+      (
+        await h.app.request(`/assignments/${b.id}/submissions/${sub.id}`, {
+          headers: { "x-receipt-token": sub.receiptToken },
+        })
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await put(`/assignments/${a.id}/submissions/not-a-uuid/review`, review, {
+          "x-manage-token": a.manageToken,
+        })
+      ).status,
+    ).toBe(404);
+  });
+
+  it("results export as CSV with a BOM, needs the token and neutralises formulas", async () => {
+    const { id, manageToken } = await createAssignment();
+    await post(`/assignments/${id}/submissions`, { ...twoFindings, name: "=HYPERLINK(1)" });
+    expect((await h.app.request(`/assignments/${id}/results.csv`)).status).toBe(403);
+    const res = await h.app.request(`/assignments/${id}/results.csv`, {
+      headers: { "x-manage-token": manageToken },
+    });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("text/csv");
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]); // UTF-8 BOM (text() would strip it)
+    const body = new TextDecoder().decode(bytes);
+    expect(body).toContain('"jméno"');
+    expect(body).toContain(`"'=HYPERLINK(1)"`);
+  });
+});

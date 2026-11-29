@@ -150,6 +150,14 @@ const migrations: Record<string, Migration> = {
       await sql.raw(TEACHING).execute(db);
     },
   },
+  /** Lecturer's manual review and the student's receipt (add-only, all nullable). */
+  "0004_submission_review": {
+    async up(db: Kysely<unknown>) {
+      await sql`ALTER TABLE submissions ADD COLUMN IF NOT EXISTS receipt_hash text`.execute(db);
+      await sql`ALTER TABLE submissions ADD COLUMN IF NOT EXISTS review jsonb`.execute(db);
+      await sql`ALTER TABLE submissions ADD COLUMN IF NOT EXISTS reviewed_at timestamptz`.execute(db);
+    },
+  },
 };
 
 const provider: MigrationProvider = { getMigrations: () => Promise.resolve(migrations) };

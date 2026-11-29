@@ -122,6 +122,10 @@ export interface SubmissionsTable {
   findings: Json;
   score: Json;
   created_at: Generated<Timestamp>;
+  /** SHA-256 of the student's receipt token (0004); null for older rows. */
+  receipt_hash: ColumnType<string | null, string | null | undefined, string | null>;
+  review: ColumnType<unknown, string | null | undefined, string | null>;
+  reviewed_at: ColumnType<Date | null, Date | string | null | undefined, Date | string | null>;
 }
 
 export interface DB {
