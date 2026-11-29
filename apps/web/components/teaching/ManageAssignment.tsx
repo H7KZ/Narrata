@@ -110,10 +110,14 @@ export function ManageAssignment({ id }: { id: string }) {
             <table className="mt-4 w-full border-collapse text-sm">
               <thead>
                 <tr className="text-left text-slate">
-                  <th className="border-b border-rule py-2 font-medium">{tm("name")}</th>
-                  <th className="border-b border-rule py-2 font-medium">{tm("when")}</th>
-                  <th className="border-b border-rule py-2 text-right font-medium">{tm("recall")}</th>
-                  <th className="border-b border-rule py-2 text-right font-medium">{tm("precision")}</th>
+                  <th className="border-b border-rule py-2 pr-3 font-medium">{tm("name")}</th>
+                  <th className="border-b border-rule py-2 pr-3 font-medium">{tm("when")}</th>
+                  <th className="border-b border-rule whitespace-nowrap py-2 pl-3 text-right font-medium">
+                    {tm("recall")}
+                  </th>
+                  <th className="border-b border-rule whitespace-nowrap py-2 pl-3 text-right font-medium">
+                    {tm("precision")}
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -133,10 +137,10 @@ export function ManageAssignment({ id }: { id: string }) {
                     <td className="border-b border-rule py-2.5 pr-3 text-slate">
                       {format.dateTime(new Date(s.createdAt), { dateStyle: "short", timeStyle: "short" })}
                     </td>
-                    <td className="border-b border-rule py-2.5 text-right font-mono">
+                    <td className="border-b border-rule whitespace-nowrap py-2.5 pl-3 text-right font-mono">
                       {Math.round(s.score.recall * 100)} %
                     </td>
-                    <td className="border-b border-rule py-2.5 text-right font-mono">
+                    <td className="border-b border-rule whitespace-nowrap py-2.5 pl-3 text-right font-mono">
                       {Math.round(s.score.precision * 100)} %
                     </td>
                   </tr>
