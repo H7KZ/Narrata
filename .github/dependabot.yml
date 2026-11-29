@@ -1,0 +1,124 @@
+# Dependabot version updates. Read from the default branch (main) only: edits take effect once merged there.
+#
+# Rules shared by every entry:
+#   - monthly (1st), 06:00 Europe/Prague, PRs target main (there is no develop branch)
+#   - cooldown: a release must be 7 days old (14 for npm majors) before a version-update PR opens;
+#     security updates ignore the cooldown
+#   - minor and patch updates are grouped per ecosystem (npm: ONE group for prod + dev, since several
+#     npm PRs all rewrite pnpm-lock.yaml and conflict once one merges); a major update is never grouped,
+#     so it gets its own PR and is reviewed on its own
+#   - only the npm and github-actions minor/patch groups are auto-merged after Verify Code passes
+#     (.github/workflows/dependabot-auto-merge.yml); every docker and compose PR is merged by hand
+#   - managed toolkit files (deployment/toolkit, deployment/vendor/**) are not listed here on
+#     purpose: the pin moves only through a reviewed repin from the Toolkit repository
+
+version: 2
+
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: main
+    schedule:
+      interval: monthly
+      time: "06:00"
+      timezone: Europe/Prague
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
+    labels:
+      - dependencies
+      - github_actions
+    commit-message:
+      prefix: "ci(deps)"
+    groups:
+      actions-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  # pnpm workspace: ecosystem npm with the root pnpm-lock.yaml covers every package under apps/ and packages/.
+  - package-ecosystem: npm
+    directory: /
+    target-branch: main
+    schedule:
+      interval: monthly
+      time: "06:00"
+      timezone: Europe/Prague
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+    open-pull-requests-limit: 3
+    labels:
+      - dependencies
+      - javascript
+    commit-message:
+      prefix: "build(deps)"
+    groups:
+      # One group for production and development: a single PR, a single lockfile rewrite. The auto-merge
+      # workflow matches this group name in the PR title.
+      npm-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    ignore:
+      # @types/node follows the Node major in the Dockerfiles, .nvmrc and engines; Node LTS moves by hand, together.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # TypeScript majors move by hand, together with typescript-eslint.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+
+  # Dockerfile base images (one directory per app).
+  - package-ecosystem: docker
+    directories:
+      - "/apps/*"
+    target-branch: main
+    schedule:
+      interval: monthly
+      time: "06:00"
+      timezone: Europe/Prague
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+      - docker
+    commit-message:
+      prefix: "build(deps)"
+    groups:
+      images-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    ignore:
+      # Node moves by hand to the next LTS (even) major, together with engines, @types/node and CI.
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
+
+  # Third-party images in the compose files. Images whose tag is a ${VAR} (the app images built here) are not
+  # resolvable and are skipped.
+  - package-ecosystem: docker-compose
+    directories:
+      - "/"
+      - "/deployment/development"
+      - "/deployment/production"
+    target-branch: main
+    schedule:
+      interval: monthly
+      time: "06:00"
+      timezone: Europe/Prague
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+      - docker
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      images-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    ignore:
+      # Stateful image: ignored for EVERY version, not only majors. Deploys pin it by digest and refuse to
+      # replace a running Postgres container whose resolved image differs (data-image guard), so even a
+      # patch bump trips the deploy, and a major cannot read the old data directory. A change is a reviewed
+      # manual edit with a fresh backup (docs/deploy.md).
+      - dependency-name: postgres

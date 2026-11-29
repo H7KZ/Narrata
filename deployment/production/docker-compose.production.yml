@@ -1,0 +1,286 @@
+# ==============================================================================
+# Docker Compose: Production Environment (Narrata)
+# Description: Full application stack for production, deployed via `deployment/toolkit release`.
+#              Images are pre-built and pushed to GHCR by CI; this file only references
+#              them by tag + digest (no `build:`). Networks and volumes are declared in
+#              networks.yml / volumes.yml and merged at deploy time.
+#
+# Services:
+#   - api:      Hono HTTP API (apps/api, port 4000), behind Traefik under /api (prefix stripped)
+#   - worker:   job runner (LLM cascade, generation, detective, retention sweep); the SAME image
+#               as the api with another command, so it has no image of its own
+#   - web:      Next.js standalone (apps/web, port 3000), calls the API at same-origin /api
+#   - postgres: the only datastore
+#
+# Networks:
+#   - public-network: the shared Traefik network (external). Only web-facing containers join it.
+#   - narrata:        this project's PRIVATE bridge (narrata-internal-network-prod). The api and the
+#                     worker reach Postgres by the project-scoped alias `narrata-postgres`, never by a
+#                     bare service name that another project could also register on a shared network.
+#
+# Routing:
+#   The api's routes have no /api prefix, so the api router strips it (stripprefix middleware).
+#   Server-sent events (/sessions/:id/events) stream through unbuffered: no compression or buffering
+#   middleware is attached, and Infrastructure's Traefik sets writeTimeout 0 on websecure.
+#
+# Router Naming:
+#   Every Traefik router/middleware/service name below is suffixed with ${PROJECT}, and development
+#   uses the same shape. PROJECT comes from the GitHub Environment variable `vars.PROJECT`, which is
+#   scoped per environment, so it MUST differ between production and development. Both stacks
+#   register with the one shared Traefik; identical router names would collide and one environment
+#   would silently take over the other's routes. Do not drop the ${PROJECT} suffix.
+#
+# Required Environment Variables (release dotenv from deployment/render-env.sh + toolkit manifest):
+#   - IMAGE_REGISTRY, IMAGE_PREFIX, API_IMAGE_REFERENCE, WEB_IMAGE_REFERENCE, *_IMAGE_TAG
+#   - DOMAIN, PROJECT
+#   - POSTGRES_PASSWORD (URL-safe; embedded in DATABASE_URL), CREDENTIALS_SECRET (64 hex chars)
+#   - WORKER_CONCURRENCY (optional, default 2)
+#
+# Image Pinning Policy:
+#   Third-party images are pinned by tag AND digest, never `latest`. The toolkit refuses to replace
+#   a running data container whose resolved image differs, so a Postgres change is a reviewed manual
+#   edit with a fresh backup.
+#
+# Memory: tmpfs pages count toward the container's memory limit, so each limit leaves room for /tmp.
+# ==============================================================================
+
+services:
+  # ============================================================================
+  # API Service
+  # ============================================================================
+  api:
+    image: ${IMAGE_REGISTRY}/${IMAGE_PREFIX}/api${API_IMAGE_REFERENCE:-:${API_IMAGE_TAG:-latest}}
+    restart: unless-stopped
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+    environment:
+      - NODE_ENV=production
+      - API_PORT=4000
+      - DATABASE_URL=postgres://narrata:${POSTGRES_PASSWORD}@narrata-postgres:5432/narrata
+      - CREDENTIALS_SECRET=${CREDENTIALS_SECRET}
+      # Cloudflare -> Traefik -> api: the client address is the X-Forwarded-For hop Traefik appended.
+      - TRUST_PROXY=1
+      - CORS_ORIGIN=https://${DOMAIN}
+      - APP_VERSION=${API_IMAGE_TAG:-unknown}
+
+    # Stateless: uploads and DuckDB scratch files live in /tmp only.
+    tmpfs:
+      - /tmp:size=1g,mode=1777
+
+    # Mapping form, not a list, because the private bridge carries an explicit alias.
+    networks:
+      public-network:
+      narrata:
+        aliases:
+          - narrata-api
+
+    labels:
+      # Traefik Configuration
+      - "traefik.enable=true"
+      - "traefik.docker.network=public-network"
+      - "traefik.http.routers.narrata-api-${PROJECT}.priority=100"
+      - "traefik.http.routers.narrata-api-${PROJECT}.rule=Host(`${DOMAIN}`) && PathPrefix(`/api`)"
+      - "traefik.http.routers.narrata-api-${PROJECT}.entrypoints=websecure"
+      - "traefik.http.routers.narrata-api-${PROJECT}.tls=true"
+      - "traefik.http.routers.narrata-api-${PROJECT}.tls.certresolver=letsencrypt"
+      - "traefik.http.services.narrata-api-${PROJECT}.loadbalancer.server.port=4000"
+      # Middlewares
+      - "traefik.http.routers.narrata-api-${PROJECT}.middlewares=narrata-api-${PROJECT}-stripprefix,narrata-api-${PROJECT}-redirect-www"
+      - "traefik.http.middlewares.narrata-api-${PROJECT}-stripprefix.stripprefix.prefixes=/api"
+      - "traefik.http.middlewares.narrata-api-${PROJECT}-redirect-www.redirectregex.regex=^https://www\\.(.*)"
+      - "traefik.http.middlewares.narrata-api-${PROJECT}-redirect-www.redirectregex.replacement=https://$${1}"
+
+    # Readiness (Postgres reachable): the deploy gate and Traefik (it skips unhealthy containers) see outages.
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:4000/ready"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+      start_interval: 3s
+    # SIGTERM closes the HTTP server and the event hub (src/server.ts).
+    stop_grace_period: 30s
+
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+    # Two replicas behind Traefik: every shared state (sessions, jobs, SSE fan-out via LISTEN/NOTIFY)
+    # lives in Postgres, so a crash or a rollout never drops the api.
+    deploy:
+      replicas: 2
+      resources:
+        limits:
+          cpus: "1"
+          memory: 1536M
+        reservations:
+          cpus: "0.25"
+          memory: 256M
+
+  # ============================================================================
+  # Worker Service (same image as the api)
+  # ============================================================================
+  worker:
+    image: ${IMAGE_REGISTRY}/${IMAGE_PREFIX}/api${API_IMAGE_REFERENCE:-:${API_IMAGE_TAG:-latest}}
+    command: ["node", "--import", "tsx", "src/worker.ts"]
+    restart: unless-stopped
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=postgres://narrata:${POSTGRES_PASSWORD}@narrata-postgres:5432/narrata
+      - CREDENTIALS_SECRET=${CREDENTIALS_SECRET}
+      - TRUST_PROXY=1
+      - CORS_ORIGIN=https://${DOMAIN}
+      - APP_VERSION=${API_IMAGE_TAG:-unknown}
+      - WORKER_CONCURRENCY=${WORKER_CONCURRENCY:-2}
+
+    # Generated datasets and DuckDB spill files; nothing here outlives the container.
+    tmpfs:
+      - /tmp:size=2g,mode=1777
+
+    # Private bridge only: no HTTP port, nothing for Traefik to route.
+    networks:
+      - narrata
+
+    # The image's HEALTHCHECK probes the api port, which the worker does not open. Liveness of the
+    # worker process instead (it exits on a fatal error and restarts).
+    healthcheck:
+      test: ["CMD-SHELL", "kill -0 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+      start_interval: 3s
+    # SIGTERM lets running jobs finish (src/worker.ts); one still running after the grace period is
+    # marked interrupted by the stale-job reaper.
+    stop_grace_period: 120s
+
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+    deploy:
+      replicas: 1
+      resources:
+        limits:
+          cpus: "1.5"
+          memory: 3G
+        reservations:
+          cpus: "0.25"
+          memory: 256M
+
+  # ============================================================================
+  # Web Service (Next.js standalone)
+  # ============================================================================
+  web:
+    image: ${IMAGE_REGISTRY}/${IMAGE_PREFIX}/web${WEB_IMAGE_REFERENCE:-:${WEB_IMAGE_TAG:-latest}}
+    restart: unless-stopped
+
+    depends_on:
+      - api
+
+    environment:
+      - NODE_ENV=production
+
+    # The browser calls the api at same-origin /api; the web server never does, so public-network only.
+    networks:
+      - public-network
+
+    labels:
+      # Traefik Configuration
+      - "traefik.enable=true"
+      - "traefik.docker.network=public-network"
+      - "traefik.http.routers.narrata-web-${PROJECT}.priority=10"
+      - "traefik.http.routers.narrata-web-${PROJECT}.rule=Host(`${DOMAIN}`)"
+      - "traefik.http.routers.narrata-web-${PROJECT}.entrypoints=websecure"
+      - "traefik.http.routers.narrata-web-${PROJECT}.tls=true"
+      - "traefik.http.routers.narrata-web-${PROJECT}.tls.certresolver=letsencrypt"
+      - "traefik.http.services.narrata-web-${PROJECT}.loadbalancer.server.port=3000"
+      # Middlewares
+      - "traefik.http.routers.narrata-web-${PROJECT}.middlewares=narrata-web-${PROJECT}-redirect-www"
+      - "traefik.http.middlewares.narrata-web-${PROJECT}-redirect-www.redirectregex.regex=^https://www\\.(.*)"
+      - "traefik.http.middlewares.narrata-web-${PROJECT}-redirect-www.redirectregex.replacement=https://$${1}"
+
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3000/"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+      start_interval: 3s
+    stop_grace_period: 20s
+
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+    deploy:
+      replicas: 2
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M
+        reservations:
+          cpus: "0.1"
+          memory: 128M
+
+  # ============================================================================
+  # Database (Postgres)
+  # ============================================================================
+  postgres:
+    image: postgres:17.12-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    restart: unless-stopped
+
+    volumes:
+      - narrata-postgres-volume-prod:/var/lib/postgresql/data
+
+    environment:
+      - POSTGRES_USER=narrata
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=narrata
+
+    networks:
+      narrata:
+        aliases:
+          - narrata-postgres
+
+    # Negative = less likely to be OOM-killed than everything else on the box.
+    oom_score_adj: -500
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U narrata -d narrata"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+      start_interval: 3s
+    stop_grace_period: 60s
+
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+    deploy:
+      replicas: 1
+      resources:
+        limits:
+          cpus: "1.5"
+          memory: 1G
+        reservations:
+          cpus: "0.25"
+          memory: 256M

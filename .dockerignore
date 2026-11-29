@@ -15,6 +15,7 @@ data
 out
 runs
 docs
+deployment
 .env
 .env.*
 !.env.example

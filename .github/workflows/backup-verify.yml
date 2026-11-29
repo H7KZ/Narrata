@@ -1,0 +1,124 @@
+# ==============================================================================
+# Workflow: Backup Verify
+# Description: Off-VPS proof that backups exist and restore, using a read-only B2 key.
+#              Freshness runs daily about an hour after the 04:xx backup, the restore drill
+#              weekly; each pings <slug>-backup-freshness / -drill, so a workflow that never runs
+#              also alerts.
+#              Runs the pinned toolkit directly on the GitHub runner, never on the VPS.
+# Trigger: schedule, manual
+# ==============================================================================
+
+name: Backup Verify
+run-name: Backup Verify · ${{ inputs.check || 'scheduled' }} · ${{ inputs.ref || github.ref_name }}
+
+on:
+  schedule:
+    - cron: "5 6 * * *"
+    - cron: "35 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or SHA to check from (empty = the workflow ref)
+        required: false
+        type: string
+        default: ""
+      check:
+        description: Which check to run - bucket freshness, the restore drill, or both
+        required: true
+        type: choice
+        options: [freshness, drill, both]
+        default: both
+
+permissions:
+  contents: read
+
+env:
+  TOOLKIT_DIRECT: "1"
+  BACKUP_BUCKET: ${{ vars.BACKUP_BUCKET }}
+  BACKUP_B2_KEY_ID: ${{ secrets.BACKUP_B2_READER_KEY_ID }}
+  BACKUP_B2_KEY: ${{ secrets.BACKUP_B2_READER_KEY }}
+
+jobs:
+  runner:
+    name: Pick runner
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      labels: ${{ steps.pick.outputs.labels }}
+    steps:
+      - id: pick
+        env:
+          GH_TOKEN: ${{ secrets.RUNNER_TOKEN }}
+          IS_FORK: ${{ github.event.pull_request.head.repo.fork == true }}
+        run: |
+          # self-hosted if an idle runner is online (and not a fork PR), else GitHub-hosted
+          labels='["ubuntu-latest"]'
+          if [ -n "$GH_TOKEN" ] && [ "$IS_FORK" != "true" ]; then
+            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runners?per_page=100"               --jq '[.runners[] | select(.status == "online" and .busy == false and ([.labels[].name] | index("self-hosted")))] | length' 2>/dev/null || echo 0)
+            if [ "${n:-0}" -gt 0 ]; then
+              labels='["self-hosted","Linux","X64","hetzner"]'
+            fi
+          fi
+          echo "labels=$labels" >> "$GITHUB_OUTPUT"
+          echo "Runner: $labels"
+
+  source:
+    name: Resolve source
+    needs: runner
+    runs-on: ${{ fromJSON(needs.runner.outputs.labels) }}
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.source.outputs.sha }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+      - name: Resolve commit
+        id: source
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  freshness:
+    name: Check freshness
+    needs: [runner, source]
+    if: (github.event_name == 'schedule' && github.event.schedule == '5 6 * * *') || (github.event_name == 'workflow_dispatch' && inputs.check != 'drill')
+    runs-on: ${{ fromJSON(needs.runner.outputs.labels) }}
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.source.outputs.sha }}
+      - name: Verify toolkit pin
+        run: bash deployment/toolkit verify
+      - name: Install backup tools
+        run: sudo TOOLKIT_DIRECT=1 bash deployment/toolkit backup install-tools
+      - name: Check newest object per component
+        env:
+          HC_PING_KEY: ${{ secrets.HC_PING_KEY }}
+        run: bash deployment/toolkit backup check
+
+  drill:
+    name: Restore drill
+    needs: [runner, source]
+    if: (github.event_name == 'schedule' && github.event.schedule == '35 6 * * 1') || (github.event_name == 'workflow_dispatch' && inputs.check != 'freshness')
+    runs-on: ${{ fromJSON(needs.runner.outputs.labels) }}
+    timeout-minutes: 60
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.source.outputs.sha }}
+      - name: Verify toolkit pin
+        run: bash deployment/toolkit verify
+      - name: Install backup tools
+        run: sudo TOOLKIT_DIRECT=1 bash deployment/toolkit backup install-tools
+      - name: Restore every component into throwaway containers
+        env:
+          HC_PING_KEY: ${{ secrets.HC_PING_KEY }}
+          AGE_IDENTITY: ${{ secrets.BACKUP_AGE_IDENTITY }}
+        run: |
+          set -Eeuo pipefail
+          install -m 0600 /dev/null "$RUNNER_TEMP/age-identity.txt"
+          printf '%s\n' "$AGE_IDENTITY" >"$RUNNER_TEMP/age-identity.txt"
+          BACKUP_AGE_IDENTITY="$RUNNER_TEMP/age-identity.txt" bash deployment/toolkit backup drill

@@ -1,5 +1,6 @@
 # Narrata web (Next.js standalone). The API is served on the same domain under /api (Traefik), so the
-# image is domain-agnostic: one build runs in development and production.
+# image is domain-agnostic: one build runs in development and production. NEXT_PUBLIC_API_URL is baked
+# in at build time; only docker-compose.local.yml overrides it (http://localhost:4000, no proxy locally).
 
 ARG NODE_VERSION=22
 
@@ -20,9 +21,10 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 COPY --from=pruner /app/out/full/ .
 COPY tsconfig.base.json ./tsconfig.base.json
 ARG APP_VERSION=unknown
+ARG NEXT_PUBLIC_API_URL=/api
 ENV NEXT_TELEMETRY_DISABLED=1 \
     BUILD_STANDALONE=1 \
-    NEXT_PUBLIC_API_URL=/api \
+    NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
     NEXT_PUBLIC_APP_VERSION=$APP_VERSION
 RUN pnpm turbo run build --filter=@narrata/web
 

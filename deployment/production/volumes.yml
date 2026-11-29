@@ -1,0 +1,12 @@
+# ==============================================================================
+# Volumes Configuration: Production (Narrata)
+# Description: Persistent named volumes for the production stack. External so they
+#              survive teardown/version rotation. Toolkit creates the missing ones
+#              (their names carry the repository slug), nothing is created by hand.
+#              Naming: <project>-<engine>-volume-<env> (Infrastructure NAMING.md).
+# ==============================================================================
+
+volumes:
+  narrata-postgres-volume-prod:
+    name: narrata-postgres-volume-prod
+    external: true
