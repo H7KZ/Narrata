@@ -1,8 +1,9 @@
 /**
- * How the live source talks to a session: the real API over HTTP + SSE, or a recorded demo session
- * replayed in the browser (demoTransport.ts). Paths are API paths ("/sessions/<id>/…").
+ * How the live source talks to a session: the API over HTTP + SSE (tests inject a fake).
+ * Paths are API paths ("/sessions/<id>/…").
  */
 import { apiUrl } from "../api";
+import { downloadFile } from "../download";
 import { llmHeaders } from "../llmSettings";
 
 export interface TransportResponse {
@@ -17,8 +18,8 @@ export interface Transport {
   send(method: "POST" | "PUT", path: string, body: unknown): Promise<TransportResponse>;
   /** Server-sent events: `onMessage` gets each event's JSON text. Returns a function that closes it. */
   events(path: string, onMessage: (data: string) => void, onError: () => void): () => void;
-  /** Starts a file download (dataset export). */
-  download(path: string): void;
+  /** Downloads a file (dataset export) without leaving the page; rejects with the server's message. */
+  download(path: string): Promise<unknown>;
   /** Where the transport connects, for error messages ("http://localhost:4000"). */
   readonly where: string;
 }
@@ -45,9 +46,7 @@ export const httpTransport: Transport = {
       source.close();
     };
   },
-  download(path) {
-    if (typeof window !== "undefined") window.location.assign(`${apiUrl()}${path}`);
-  },
+  download: (path) => downloadFile(`${apiUrl()}${path}`),
   get where() {
     return apiUrl();
   },

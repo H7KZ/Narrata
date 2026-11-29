@@ -132,7 +132,9 @@
     "emptyCta": "Napsat první příběh",
     "remove": "Odebrat ze seznamu",
     "emptyBody": "Napište příběh firmy a Narrata z něj vygeneruje data. Nebo si nejdřív prohlédněte hotové příklady v galerii.",
-    "emptyGallery": "Prohlédnout galerii"
+    "emptyGallery": "Prohlédnout galerii",
+    "removed": "„{name}“ odebrán ze seznamu",
+    "undo": "Vrátit"
   },
   "studio": {
     "title": "Generátor",
@@ -165,7 +167,11 @@
     "missingCta": "Napsat nový příběh",
     "readOnly": "Galerie · jen pro čtení",
     "loading": "Připojuji se k sezení…",
-    "replay": "Přehrát znovu"
+    "replay": "Přehrát znovu",
+    "exampleReplaced": "Vložen příklad místo vašeho textu",
+    "undo": "Vrátit",
+    "loadFailed": "Příběh se nepodařilo načíst. Server teď neodpovídá.",
+    "retry": "Zkusit znovu"
   },
   "teaching": {
     "title": "Výuka",

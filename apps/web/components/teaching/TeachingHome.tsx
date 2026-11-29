@@ -53,6 +53,7 @@ function CreateForm() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<{ id: string; token: string } | null>(null);
+  const tc = useTranslations("common");
   const session = useQuery({
     queryKey: ["session-datasets", sessionId],
     queryFn: () => sessionDatasets(sessionId),
@@ -118,7 +119,11 @@ function CreateForm() {
         />
       </Field>
       {sessionId && (
-        <Field id="dataset" label={t("dataset")} hint={datasets.length === 0 ? t("noDatasets") : undefined}>
+        <Field
+          id="dataset"
+          label={t("dataset")}
+          hint={session.isPending ? tc("loading") : datasets.length === 0 ? t("noDatasets") : undefined}
+        >
           <Select
             id="dataset"
             value={datasetId}

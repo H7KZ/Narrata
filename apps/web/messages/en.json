@@ -132,7 +132,9 @@
     "emptyCta": "Write your first story",
     "remove": "Remove from list",
     "emptyBody": "Write a company story and Narrata generates the data from it. Or look at the finished examples in the gallery first.",
-    "emptyGallery": "Browse the gallery"
+    "emptyGallery": "Browse the gallery",
+    "removed": "“{name}” removed from the list",
+    "undo": "Undo"
   },
   "studio": {
     "title": "Generator",
@@ -165,7 +167,11 @@
     "missingCta": "Write a new story",
     "readOnly": "Gallery · read-only",
     "loading": "Connecting to the session…",
-    "replay": "Replay"
+    "replay": "Replay",
+    "exampleReplaced": "An example replaced your text",
+    "undo": "Undo",
+    "loadFailed": "The story could not be loaded. The server is not responding.",
+    "retry": "Try again"
   },
   "teaching": {
     "title": "Teaching",

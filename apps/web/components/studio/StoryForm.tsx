@@ -2,6 +2,7 @@
 
 import { FileText, KeyRound, Paperclip, Play, X } from "lucide-react";
 import Link from "next/link";
+import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { useRef, useState, type KeyboardEvent, type SyntheticEvent } from "react";
 import { createSession, type CreateResult } from "../../lib/api";
@@ -198,10 +199,22 @@ export function StoryForm({
               type="button"
               className="rounded-full border border-rule-strong bg-surface px-3.5 py-1.5 text-sm text-ink transition-colors hover:border-teal hover:text-teal-strong"
               onClick={() => {
+                const before = { company, story };
                 setCompany(ex.company);
                 setStory(ex.story);
                 setError(null);
                 storyRef.current?.focus();
+                // typed text is never lost to an example: one click brings it back
+                if (before.company.trim() || before.story.trim())
+                  toast(t("exampleReplaced"), {
+                    action: {
+                      label: t("undo"),
+                      onClick: () => {
+                        setCompany(before.company);
+                        setStory(before.story);
+                      },
+                    },
+                  });
               }}
             >
               {t("example", { label: ex.label })}

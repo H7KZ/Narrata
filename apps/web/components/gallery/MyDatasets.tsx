@@ -3,7 +3,8 @@
 import { Database, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
-import { chatHref, forget, useHistory } from "../../lib/history";
+import { toast } from "sonner";
+import { chatHref, forget, remember, useHistory } from "../../lib/history";
 import { Button } from "../ui/button";
 
 export function MyDatasets() {
@@ -48,6 +49,14 @@ export function MyDatasets() {
             title={t("remove")}
             onClick={() => {
               forget(e.id);
+              toast(t("removed", { name: e.company }), {
+                action: {
+                  label: t("undo"),
+                  onClick: () => {
+                    remember(e);
+                  },
+                },
+              });
             }}
           >
             <Trash2 />

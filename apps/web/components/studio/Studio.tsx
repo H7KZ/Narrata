@@ -133,6 +133,15 @@ export function Studio({ sessionId }: { sessionId: string | null }) {
         {t("loading")}
       </div>
     );
+  if (q.isError)
+    return (
+      <div className="mx-auto max-w-xl px-5 py-16">
+        <p className="text-[17px] text-ink">{t("loadFailed")}</p>
+        <Button variant="secondary" className="mt-4" onClick={() => void q.refetch()}>
+          {t("retry")}
+        </Button>
+      </div>
+    );
   if (!q.data)
     return (
       <div className="mx-auto max-w-xl px-5 py-16">

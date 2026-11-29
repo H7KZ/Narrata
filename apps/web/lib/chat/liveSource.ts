@@ -751,7 +751,11 @@ export function createLiveSource(sessionId: string, opts: LiveSourceOptions = {}
       else if (action.name === "detect")
         void command({ type: "detect", datasetId: String(action.context.datasetId) });
       if (action.name === "download" && typeof action.context.path === "string")
-        transport.download(`${base}${action.context.path}`);
+        transport.download(`${base}${action.context.path}`).catch((err: unknown) => {
+          say(
+            `Stažení se nepovedlo: ${err instanceof Error ? err.message : "server neodpověděl"}. Zkuste to znovu.`,
+          );
+        });
       if (action.name === "resume") {
         const id = action.context.surfaceId;
         if (typeof id === "string") emit({ type: "a2ui", message: a2ui.data(id, "/locked", true) });
