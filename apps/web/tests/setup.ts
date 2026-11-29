@@ -1,6 +1,9 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterEach } from "vitest";
+
+// shared CI runners render the chat workspace several times slower than a laptop; findBy* waits longer
+configure({ asyncUtilTimeout: 5000 });
 
 afterEach(() => {
   cleanup();

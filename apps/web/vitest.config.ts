@@ -8,5 +8,7 @@ export default defineProject({
     environment: "jsdom",
     include: ["tests/unit/**/*.test.{ts,tsx}"],
     setupFiles: ["./tests/setup.ts"],
+    // above the 5 s findBy* timeout (tests/setup.ts), so a slow wait fails with its own message
+    testTimeout: 15_000,
   },
 });
