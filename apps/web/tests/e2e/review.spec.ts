@@ -54,3 +54,30 @@ test("a laptop width with the nav rail shows one pane at a time instead of a cra
   await expect(page.getByRole("region", { name: "Plátno" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Konverzace" })).toBeHidden();
 });
+
+test("a gallery case replays like a live run; Zobrazit vše skips; the detective waits to be asked", async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await page.goto("/galerie");
+  const href = await page
+    .getByRole("link", { name: /Otevřít dataset/ })
+    .first()
+    .getAttribute("href");
+  await page.goto(`${href ?? "/studio"}&replay=1`);
+  const skip = page.getByRole("button", { name: "Zobrazit vše" });
+  await expect(skip).toBeVisible();
+  // while replaying, the data is not there yet
+  await expect(page.getByRole("tab", { name: /Dataset dat1/ })).toHaveCount(0);
+  await skip.click();
+  await expect(page.getByRole("tab", { name: /Dataset dat1/ }).first()).toBeVisible();
+  await expect(skip).toBeHidden();
+  // the blind detective's answer is not opened on its own (no spoiler)
+  await expect(page.getByRole("tab", { name: /Slepý detektiv/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Ukázat detektiva" }).first().click();
+  await expect(page.getByRole("tab", { name: /Slepý detektiv/ }).first()).toBeVisible();
+  // "Přehrát znovu" starts it again
+  await page.getByRole("button", { name: "Přehrát znovu" }).click();
+  await expect(page.getByRole("button", { name: "Zobrazit vše" })).toBeVisible();
+  expect(errors).toEqual([]);
+});

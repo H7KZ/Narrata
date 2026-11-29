@@ -164,7 +164,8 @@
     "missing": "This session does not exist or has expired.",
     "missingCta": "Write a new story",
     "readOnly": "Gallery · read-only",
-    "loading": "Connecting to the session…"
+    "loading": "Connecting to the session…",
+    "replay": "Replay"
   },
   "teaching": {
     "title": "Teaching",
@@ -305,6 +306,7 @@
     "message": "Message",
     "working": "Working…",
     "placeholder": "Ask: What if…?",
-    "send": "Send message"
+    "send": "Send message",
+    "skip": "Show everything"
   }
 }

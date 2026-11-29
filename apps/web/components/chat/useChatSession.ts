@@ -73,9 +73,22 @@ export function useChatSession(source: ChatSource) {
 
   // only a live session can be cancelled (the API aborts the job and returns to the last stable state)
   const cancel = useMemo(() => (source.cancel ? () => source.cancel?.() : undefined), [source]);
+  const [skipped, setSkipped] = useState(false);
+  const skip = useMemo(
+    () =>
+      source.skip
+        ? () => {
+            source.skip?.();
+            setSkipped(true);
+          }
+        : undefined,
+    [source],
+  );
 
   return {
     cancel,
+    /** a paced replay that can still be skipped */
+    skip: skipped ? undefined : skip,
     store,
     state,
     items: log.items,

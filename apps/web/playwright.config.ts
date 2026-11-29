@@ -49,7 +49,8 @@ export default defineConfig({
     },
     {
       command: ui,
-      env: { NEXT_PUBLIC_API_URL: `http://localhost:${String(API_PORT)}` },
+      // gallery cases open instantly in e2e; the paced replay has its own test (?replay=1)
+      env: { NEXT_PUBLIC_API_URL: `http://localhost:${String(API_PORT)}`, NEXT_PUBLIC_REPLAY: "0" },
       url: `http://localhost:${String(WEB_PORT)}`,
       reuseExistingServer: false,
       timeout: 400_000,

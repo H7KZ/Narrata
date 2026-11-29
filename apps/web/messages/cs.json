@@ -164,7 +164,8 @@
     "missing": "Tohle sezení neexistuje nebo už vypršelo.",
     "missingCta": "Napsat nový příběh",
     "readOnly": "Galerie · jen pro čtení",
-    "loading": "Připojuji se k sezení…"
+    "loading": "Připojuji se k sezení…",
+    "replay": "Přehrát znovu"
   },
   "teaching": {
     "title": "Výuka",
@@ -305,6 +306,7 @@
     "message": "Zpráva",
     "working": "Pracuji…",
     "placeholder": "Zeptejte se: Co kdyby…?",
-    "send": "Odeslat zprávu"
+    "send": "Odeslat zprávu",
+    "skip": "Zobrazit vše"
   }
 }

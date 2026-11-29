@@ -49,6 +49,7 @@ import {
   type StoryConfig,
   type StoryPointEdit,
 } from "./surfaces";
+import type { Pacer } from "./replay";
 import { httpTransport, type Transport } from "./transport";
 import type { ChatSource, Emit, UserInput } from "./types";
 
@@ -96,10 +97,12 @@ const PREVIEW_ROWS = 8;
 const A5_ATTEMPTS = 5;
 
 export interface LiveSourceOptions {
-  /** default: the API over HTTP + SSE; the demo replays a recorded session (demoTransport.ts) */
+  /** default: the API over HTTP + SSE */
   transport?: Transport;
-  /** demo replay: a fixed story (no edits), demo badges, only the recorded downloads */
+  /** read-only gallery session: a fixed story (no edits), no jobs, only the recorded downloads */
   demo?: boolean;
+  /** gallery replay: spaces the recorded history out so it plays like a live run (lib/chat/replay.ts) */
+  pace?: Pacer;
   /** what-if questions offered after each dataset */
   suggestions?: readonly string[];
   /** downloadable export formats per dataset id (demo); live offers every format */
@@ -109,6 +112,7 @@ export interface LiveSourceOptions {
 export function createLiveSource(sessionId: string, opts: LiveSourceOptions = {}): ChatSource {
   const transport = opts.transport ?? httpTransport;
   const demo = opts.demo ?? false;
+  const pace = opts.pace;
   const suggestions = [...(opts.suggestions ?? LIVE_SUGGESTIONS)];
   const getJson = <T>(path: string) => transport.getJson<T>(path);
   let emit: Emit = () => undefined;
@@ -480,7 +484,8 @@ export function createLiveSource(sessionId: string, opts: LiveSourceOptions = {}
    * timer scrolled out of view, the error sat on top of the timeline).
    */
   async function onEvent(e: SessionEvent) {
-    eventAt = e.at ?? Date.now();
+    // a paced replay shows its own timing, not the seconds the recorded run took
+    eventAt = pace ? Date.now() : (e.at ?? Date.now());
     const fail = (err: unknown) => {
       say(`Data se nepodařilo načíst: ${err instanceof Error ? err.message : String(err)}`);
     };
@@ -562,7 +567,9 @@ export function createLiveSource(sessionId: string, opts: LiveSourceOptions = {}
         break;
       case "detective.done":
         mark("detective", "done");
-        await showDetective(e.datasetId).catch(fail);
+        // a gallery case keeps the detective's answer back until asked ("Ukázat detektiva"): opening
+        // a case on the solution would spoil it
+        if (!demo) await showDetective(e.datasetId).catch(fail);
         break;
       case "error":
         emit({ type: "busy", step: null });
@@ -687,6 +694,11 @@ export function createLiveSource(sessionId: string, opts: LiveSourceOptions = {}
         void command({ type: "cancel" });
       },
     }),
+    ...(pace && {
+      skip() {
+        pace.skip();
+      },
+    }),
     start(next) {
       const run = ++generation;
       reset();
@@ -700,7 +712,10 @@ export function createLiveSource(sessionId: string, opts: LiveSourceOptions = {}
         (data) => {
           connected = true;
           const e = JSON.parse(data) as SessionEvent;
-          queue = queue.then(() => onEvent(e)).catch(() => undefined);
+          queue = queue
+            .then(() => pace?.before(e))
+            .then(() => (run === generation ? onEvent(e) : undefined))
+            .catch(() => undefined);
         },
         () => {
           emit({ type: "busy", step: null });
