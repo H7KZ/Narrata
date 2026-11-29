@@ -15,13 +15,6 @@ export function ArchiveBanner() {
         <a href="/chat?demo=1" className="shrink-0 font-semibold underline underline-offset-2">
           přehrajte ukázky
         </a>
-        <span className="shrink-0">· pokračuje jako</span>
-        <a
-          href="https://narrata.jankominek.com"
-          className="shrink-0 font-semibold underline underline-offset-2"
-        >
-          Narrata
-        </a>
       </div>
       <div aria-hidden className="h-8 shrink-0" />
     </>
