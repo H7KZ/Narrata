@@ -1,5 +1,5 @@
 # Hackathon archive: the UI exactly as presented at the 4FIS hackathon (27.–28. 11. 2026), plus the
-# archive banner from overlay/. Build context: a checkout of the hackathon commit (default a3f748f) with
+# archive banner from overlay/ (hackathon date, link to the demos). Build context: a checkout of the hackathon commit (default a3f748f) with
 # this folder copied to ./hackathon-archive. No API and no LLM: the recorded demos replay from
 # services/frontend/public/demo. Built and deployed by .github/workflows/hackathon.yml.
 FROM node:22-alpine AS build
