@@ -120,8 +120,13 @@ confirm "Proceed?" || die "aborted"
 for environment in "${ENVIRONMENTS[@]}"; do
   bold ""
   bold "Environment $environment"
-  gh api --method PUT "repos/$REPO/environments/$environment" >/dev/null
-  printf '  environment %s ready\n' "$environment"
+  # Only workflows running from main may deploy to (or read the secrets of) either environment.
+  gh api --method PUT "repos/$REPO/environments/$environment" --input - >/dev/null <<'JSON'
+{"deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}
+JSON
+  gh api --method POST "repos/$REPO/environments/$environment/deployment-branch-policies" \
+    -f name=main -f type=branch >/dev/null 2>&1 || true
+  printf '  environment %s ready (deployments from main only)\n' "$environment"
   read -r -p "  DOMAIN [${DOMAIN[$environment]}]: " value
   DOMAIN[$environment]="${value:-${DOMAIN[$environment]}}"
   gh variable set PROJECT --repo "$REPO" --env "$environment" --body "${PROJECT[$environment]}" >/dev/null

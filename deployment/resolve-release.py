@@ -69,6 +69,9 @@ def promotion(repository, selected, run_id):
         require(run.get("status") == "completed" and run.get("conclusion") == "success", "qualification run must be successful")
         require(run.get("path", "").split("@")[0] == ".github/workflows/deploy.yml", "qualification workflow mismatch")
         require(run.get("event") in ("push", "workflow_dispatch"), "qualification event mismatch")
+        # Only development builds of main qualify: a dispatch from a feature branch (whose workflow file
+        # could differ) must never become a production candidate.
+        require(run.get("head_branch") == "main", "qualification run must come from main")
         attempt = str(run.get("run_attempt", ""))
         identity = str(run.get("id", ""))
         require(re.fullmatch(r"[1-9][0-9]*", identity) and re.fullmatch(r"[1-9][0-9]*", attempt), "invalid qualification run identity")
@@ -98,6 +101,9 @@ def promotion(repository, selected, run_id):
         source = document.get("source_commit", "")
         require(isinstance(source, str) and re.fullmatch(r"[a-f0-9]{40}", source), "invalid qualification source")
         require(resolve(source) == source, "qualification source absent from repository")
+        require(run.get("head_sha") == source, "qualification source does not match the run's commit")
+        on_main = subprocess.run(["git", "merge-base", "--is-ancestor", source, resolve("main")], capture_output=True)
+        require(on_main.returncode == 0, "qualification source is not on main")
         validate_images(document.get("services"))
         require(not selected or source == selected, "qualification source does not match selected ref")
         # Production carries the version of the development build it promotes.
