@@ -99,6 +99,15 @@ Never rotate `POSTGRES_PASSWORD` by only changing the secret: Postgres keeps the
 initialised with. Run `ALTER USER narrata PASSWORD '...'` in the container first, then update the secret
 and redeploy.
 
+## Hackathon archive
+
+`https://hackathon27112026.jankominek.com` serves the UI as presented at the 4FIS hackathon (JOJO,
+commit `a3f748f`) with an archive banner (`deployment/hackathon/overlay`). It is one stateless container,
+compose project `narrata-hackathon`: no API, database or LLM key, only the recorded demos
+(`/chat?demo=1`). Deploy or redeploy with the manual **Hackathon archive** workflow. One-time DNS: a
+proxied `A`/`AAAA` record `hackathon27112026` in the `jankominek.com` zone, pointing at the VPS like
+`narrata`.
+
 ## Known gap
 
 The api keys clients by the right-most `X-Forwarded-For` hop (`TRUST_PROXY=1`). Behind Cloudflare →
