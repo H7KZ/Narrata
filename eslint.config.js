@@ -74,6 +74,8 @@ export default tseslint.config(
       "out/**",
       "runs/**",
       ".cache/**",
+      // built into the hackathon version's tree (its own toolchain), see deployment/hackathon/Dockerfile
+      "deployment/hackathon/overlay/**",
       ".playwright-mcp/**",
     ],
   },

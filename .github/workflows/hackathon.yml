@@ -1,0 +1,143 @@
+# ==============================================================================
+# Workflow: Hackathon archive
+# Description: Builds the UI exactly as presented at the 4FIS hackathon (JOJO, 27.–28. 11. 2026) from
+#              its commit, plus the archive banner from deployment/hackathon/overlay, and runs it on the
+#              shared VPS as compose project narrata-hackathon behind Infrastructure's Traefik. One
+#              stateless container: no API, no database, no LLM key; the recorded demos replay from
+#              static files. Independent of the toolkit-managed production/development releases.
+# DNS (one-time, Cloudflare zone jankominek.com): proxied A/AAAA `hackathon27112026` → the VPS, like
+#              `narrata`.
+# Trigger: manual only
+# ==============================================================================
+
+name: Hackathon archive
+run-name: "Hackathon archive · ${{ inputs.ref }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit of the hackathon version (a3f748f = last commit before the Narrata rewrite)
+        required: true
+        type: string
+        default: a3f748f
+      domain:
+        description: Public host name
+        required: true
+        type: string
+        default: hackathon27112026.jankominek.com
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hackathon-archive
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/h7kz/narrata/hackathon
+
+jobs:
+  build:
+    name: Build image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.push.outputs.image }}
+    steps:
+      - name: Validate inputs
+        env:
+          REF: ${{ inputs.ref }}
+          DOMAIN: ${{ inputs.domain }}
+        run: |
+          [[ "$REF" =~ ^[0-9a-f]{7,40}$ ]] || { echo '::error::ref must be a commit SHA'; exit 1; }
+          [[ "$DOMAIN" =~ ^[a-z0-9-]+\.jankominek\.com$ ]] || { echo '::error::domain must be a flat *.jankominek.com name'; exit 1; }
+      - name: Check out controller
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: controller
+      - name: Check out hackathon version
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          path: src
+      - name: Build and push
+        id: push
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_ACTOR: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          cp -R controller/deployment/hackathon src/hackathon-archive
+          sha="$(git -C src rev-parse HEAD)"
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GH_ACTOR" --password-stdin >/dev/null
+          docker build -t "$IMAGE:$sha" -t "$IMAGE:latest" -f src/hackathon-archive/Dockerfile src
+          docker push -q "$IMAGE:$sha"
+          docker push -q "$IMAGE:latest"
+          digest="$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$sha")"
+          echo "image=$digest" >>"$GITHUB_OUTPUT"
+          printf 'Image: `%s` (source %s)\n' "$digest" "$sha" >>"$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    name: Deploy
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Check out controller
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Upload compose file
+        uses: appleboy/scp-action@ff85246acaad7bdce478db94a363cd2bf7c90345 # v1.0.0
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ vars.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.SSH_PORT }}
+          fingerprint: ${{ secrets.SSH_HOST_FINGERPRINT }}
+          source: deployment/hackathon/docker-compose.yml
+          target: ~/narrata/hackathon
+          strip_components: 2
+      - name: Start container
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+        env:
+          HACKATHON_IMAGE: ${{ needs.build.outputs.image }}
+          HACKATHON_DOMAIN: ${{ inputs.domain }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_ACTOR: ${{ github.actor }}
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ vars.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.SSH_PORT }}
+          fingerprint: ${{ secrets.SSH_HOST_FINGERPRINT }}
+          envs: HACKATHON_IMAGE,HACKATHON_DOMAIN,GH_TOKEN,GH_ACTOR
+          command_timeout: 10m
+          script: |
+            set -euo pipefail
+            [[ "$HACKATHON_IMAGE" =~ ^ghcr\.io/h7kz/narrata/hackathon@sha256:[0-9a-f]{64}$ ]] || exit 1
+            [[ "$HACKATHON_DOMAIN" =~ ^[a-z0-9-]+\.jankominek\.com$ ]] || exit 1
+            docker info >/dev/null 2>&1 || { echo "::error::$(id -un) cannot use docker on the host"; exit 1; }
+            cd "$HOME/narrata/hackathon"
+            cfg="$(mktemp -d)"
+            trap 'rm -rf -- "$cfg"' EXIT
+            printf '%s' "$GH_TOKEN" | docker --config "$cfg" login ghcr.io -u "$GH_ACTOR" --password-stdin >/dev/null
+            export HACKATHON_IMAGE HACKATHON_DOMAIN
+            docker --config "$cfg" pull -q "$HACKATHON_IMAGE"
+            docker compose -p narrata-hackathon up -d --wait --wait-timeout 120
+            docker compose -p narrata-hackathon ps
+      - name: Check the public URL
+        env:
+          DOMAIN: ${{ inputs.domain }}
+        run: |
+          code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "https://$DOMAIN/chat?demo=1" || true)"
+          if [[ "$code" == 200 ]]; then
+            echo "https://$DOMAIN is live" >>"$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::https://$DOMAIN answered ${code:-nothing}; check the Cloudflare DNS record"
+          fi

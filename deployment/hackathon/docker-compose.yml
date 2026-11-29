@@ -1,0 +1,60 @@
+# ==============================================================================
+# Docker Compose: Hackathon archive (JOJO, 4FIS hackathon 27.–28. 11. 2026)
+# Description: The UI as presented at the hackathon, one stateless container behind Infrastructure's
+#              shared Traefik. No API, no database, no LLM key: the recorded demos replay from static
+#              files. Deployed by .github/workflows/hackathon.yml as compose project narrata-hackathon,
+#              apart from the toolkit-managed production/development stacks.
+# Required environment: HACKATHON_IMAGE (image reference), HACKATHON_DOMAIN
+# ==============================================================================
+
+services:
+  web:
+    image: ${HACKATHON_IMAGE}
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+    networks:
+      - public-network
+
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=public-network"
+      - "traefik.http.routers.narrata-hackathon.rule=Host(`${HACKATHON_DOMAIN}`)"
+      - "traefik.http.routers.narrata-hackathon.entrypoints=websecure"
+      - "traefik.http.routers.narrata-hackathon.tls=true"
+      - "traefik.http.routers.narrata-hackathon.tls.certresolver=letsencrypt"
+      - "traefik.http.services.narrata-hackathon.loadbalancer.server.port=3000"
+
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3000/"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+      start_interval: 3s
+
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+    cpu_shares: 128
+    oom_score_adj: 600
+
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 256M
+
+networks:
+  public-network:
+    name: public-network
+    external: true
