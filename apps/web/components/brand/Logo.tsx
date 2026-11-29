@@ -1,42 +1,34 @@
 import { cn } from "../../lib/cn";
 
 /**
- * Narrata mark: a flat series that bends where a saffron story marker stands. The same marker is
- * the story-point device in every chart of the app.
+ * Narrata mark: an N built from two data columns joined by a story line that bends at a saffron
+ * story point, on the FIS VŠE green. The saffron point is the story-point device used in every
+ * chart of the app. Kept in sync with public/icon.svg.
  */
 export function LogoMark({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 32 32" aria-hidden="true" className={cn("size-7", className)}>
-      <rect
-        x="0.5"
-        y="0.5"
-        width="31"
-        height="31"
-        rx="7"
-        fill="#1b2a4a"
-        className="dark:stroke-rule-strong"
-      />
-      <line x1="16" y1="6" x2="16" y2="26" strokeWidth="2.5" strokeLinecap="round" stroke="#e8a317" />
-      <polyline
-        points="5,21 11,21 16,20 21,13 27,10"
+    <svg viewBox="0 0 32 32" aria-hidden="true" className={cn("size-8 shrink-0", className)}>
+      <rect width="32" height="32" rx="8" fill="#009982" />
+      <rect x="7" y="7.5" width="4" height="17" rx="1.4" fill="#fff" />
+      <rect x="21" y="7.5" width="4" height="17" rx="1.4" fill="#fff" />
+      <path
+        d="M9 9.5 14.6 13.4 23 22.5"
         fill="none"
-        strokeWidth="2.5"
+        stroke="#fff"
+        strokeWidth="3.2"
         strokeLinecap="round"
         strokeLinejoin="round"
-        stroke="#f5f6f8"
       />
+      <circle cx="14.6" cy="13.4" r="2.8" fill="#e8a317" stroke="#009982" strokeWidth="1" />
     </svg>
   );
 }
 
-export function Logo({ className, withTagline = false }: { className?: string; withTagline?: boolean }) {
+export function Logo({ className }: { className?: string }) {
   return (
     <span className={cn("inline-flex items-center gap-2.5", className)}>
       <LogoMark />
-      <span className="flex flex-col leading-none">
-        <span className="font-display text-lg font-semibold tracking-tight text-ink">Narrata</span>
-        {withTagline && <span className="mt-1 text-[11px] text-slate">příběh → data</span>}
-      </span>
+      <span className="font-display text-xl font-bold leading-none tracking-tight text-ink">Narrata</span>
     </span>
   );
 }

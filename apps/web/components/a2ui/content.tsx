@@ -1,5 +1,7 @@
 "use client";
 
+import { Check, X } from "lucide-react";
+import type { ReactNode } from "react";
 import { useResolve } from "./context";
 import { str, type NodeProps } from "./tree";
 
@@ -31,7 +33,14 @@ export function Text({ node }: NodeProps) {
 
 export type Tone = "ok" | "fail" | "info" | "story" | "neutral";
 /** Icons only where they carry meaning (pass, fail, story point); info/neutral are plain. */
-const ICON: Record<Tone, string> = { ok: "✓", fail: "✗", info: "", story: "◆", neutral: "" };
+const ICON: Record<Tone, ReactNode> = {
+  ok: <Check className="size-3.5" strokeWidth={3} />,
+  fail: <X className="size-3.5" strokeWidth={3} />,
+  info: null,
+  // the saffron story point, as in the logo and the chart markers
+  story: <span className="size-2 rounded-full bg-saffron" />,
+  neutral: null,
+};
 
 export function Badge({ node }: NodeProps) {
   const resolve = useResolve();

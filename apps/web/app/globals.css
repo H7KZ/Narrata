@@ -1,57 +1,37 @@
 @import "tailwindcss";
 
-@custom-variant dark (&:where(.dark, .dark *));
-
 /*
- * Narrata tokens. One signature: saffron marks a story point (the moment a curve bends) everywhere
- * it appears: charts, timeline, rows it affects. Teal is data and action; navy is ink.
- * Semantic names first; the legacy names below alias them while older components migrate.
+ * Narrata tokens, white theme only. Brand: FIS VŠE green (Pantone 334 C, #009982) for the mark and
+ * active states; a darker step of it for actions so white text keeps AA contrast. Ink is neutral,
+ * secondary text is the VŠE grey (Pantone 425 C). Saffron is the one signature accent: it marks a
+ * story point (the moment a curve bends) everywhere it appears, and nothing else.
  */
 :root {
   color-scheme: light;
-  --ink: #1b2a4a;
-  --ink-soft: #3a4763;
-  --slate: #5b6475;
-  --paper: #f5f6f8;
+  --ink: #1d2322;
+  --ink-soft: #4a4a49;
+  --slate: #636a68;
+  --paper: #ffffff;
   --surface: #ffffff;
-  --surface-2: #eef0f4;
-  --rule: #dce0e7;
-  --rule-strong: #c4cad5;
-  --teal: #0f7c74;
-  --teal-strong: #0a5f59;
-  --teal-wash: #e3f1ef;
+  --surface-2: #f3f6f5;
+  --rule: #e2e7e5;
+  --rule-strong: #c8d0cd;
+  --fis: #009982;
+  --teal: #007a68;
+  --teal-strong: #006252;
+  --teal-wash: #e7f4f1;
+  --vse-blue: #009fe3;
   --saffron: #e8a317;
   --saffron-ink: #8a5d00;
-  --saffron-wash: #fdf3dc;
+  --saffron-wash: #fdf4de;
   --danger: #b4321f;
-  --danger-wash: #fbe9e6;
-  --focus: #2b6cdf;
-}
-
-.dark {
-  color-scheme: dark;
-  --ink: #e6eaf2;
-  --ink-soft: #c3cad8;
-  --slate: #98a2b6;
-  --paper: #0e1626;
-  --surface: #16213a;
-  --surface-2: #1d2a47;
-  --rule: #2a3757;
-  --rule-strong: #3a4a70;
-  --teal: #3bb3a7;
-  --teal-strong: #6fd0c5;
-  --teal-wash: #12363a;
-  --saffron: #f2b84b;
-  --saffron-ink: #f6cd7c;
-  --saffron-wash: #3a2f14;
-  --danger: #f0846f;
-  --danger-wash: #3c1d1a;
-  --focus: #7ea8ff;
+  --danger-wash: #fbebe8;
+  --focus: #0079b8;
 }
 
 @theme inline {
-  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-bricolage), var(--font-plex-sans), ui-sans-serif, sans-serif;
+  --font-sans: var(--font-source-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-titillium), var(--font-source-sans), ui-sans-serif, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, monospace;
 
   --color-ink: var(--ink);
@@ -62,6 +42,8 @@
   --color-surface-2: var(--surface-2);
   --color-rule: var(--rule);
   --color-rule-strong: var(--rule-strong);
+  --color-fis: var(--fis);
+  --color-vse-blue: var(--vse-blue);
   --color-teal: var(--teal);
   --color-teal-strong: var(--teal-strong);
   --color-teal-wash: var(--teal-wash);
@@ -72,27 +54,13 @@
   --color-danger-wash: var(--danger-wash);
   --color-focus: var(--focus);
 
-  /* legacy aliases (a2ui.css, chat.css) */
-  --color-fis-dark: var(--ink);
-  --color-green: var(--teal);
-  --color-green-dark: var(--teal-strong);
-  --color-green-light: var(--teal);
-  --color-mint: var(--teal);
-  --color-blue: #2b6cdf;
-  --color-amber: var(--saffron-ink);
-  --color-violet: #6b5bd6;
-  --color-error: var(--danger);
-  --color-muted: var(--slate);
-  --color-line: var(--rule);
-  --color-wash: var(--teal-wash);
-
-  --radius-control: 4px;
-  --radius-panel: 10px;
-  --radius-card: 10px;
-  --radius-field: 4px;
-  --radius-shell: 10px;
-  --shadow-card: 0 1px 0 var(--rule);
-  --shadow-pop: 0 8px 24px rgb(14 22 38 / 14%);
+  --radius-control: 6px;
+  --radius-panel: 12px;
+  --radius-card: 12px;
+  --radius-field: 6px;
+  --radius-shell: 12px;
+  --shadow-card: 0 1px 2px rgb(29 35 34 / 4%);
+  --shadow-pop: 0 8px 24px rgb(29 35 34 / 12%);
   --shadow-shell: 0 1px 0 var(--rule);
   --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -111,15 +79,18 @@
   h2,
   h3 {
     font-family: var(--font-display);
-    letter-spacing: -0.015em;
+    letter-spacing: -0.01em;
     text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
   }
   :focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
   ::selection {
-    background: var(--saffron-wash);
+    background: var(--teal-wash);
     color: var(--ink);
   }
   @media (prefers-reduced-motion: reduce) {

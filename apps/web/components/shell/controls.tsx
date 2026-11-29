@@ -1,10 +1,9 @@
 "use client";
 
-import { KeyRound, Monitor, Moon, Sun } from "lucide-react";
+import { KeyRound } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { useTheme } from "next-themes";
 import { useSyncExternalStore } from "react";
 import { cn } from "../../lib/cn";
 import { PROVIDERS, useLlmSettings } from "../../lib/llmSettings";
@@ -16,48 +15,6 @@ const useMounted = () =>
     () => true,
     () => false,
   );
-
-/** Light / dark / system as a three-way segmented control. */
-export function ThemeSwitch({ className }: { className?: string }) {
-  const t = useTranslations("common");
-  const { theme, setTheme } = useTheme();
-  const mounted = useMounted();
-  const options = [
-    { id: "light", label: t("light"), icon: Sun },
-    { id: "dark", label: t("dark"), icon: Moon },
-    { id: "system", label: t("system"), icon: Monitor },
-  ] as const;
-  return (
-    <div
-      role="radiogroup"
-      aria-label={t("theme")}
-      className={cn("inline-flex rounded-[var(--radius-control)] border border-rule p-0.5", className)}
-    >
-      {options.map(({ id, label, icon: Icon }) => {
-        const active = mounted && (theme ?? "system") === id;
-        return (
-          <button
-            key={id}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            aria-label={label}
-            title={label}
-            onClick={() => {
-              setTheme(id);
-            }}
-            className={cn(
-              "inline-flex size-7 items-center justify-center rounded-[3px] text-slate transition-colors hover:text-ink",
-              active && "bg-surface-2 text-ink",
-            )}
-          >
-            <Icon className="size-3.5" />
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 /** cs / en; the choice is a cookie read on the server (no URL prefix). */
 export function LocaleSwitch({ className }: { className?: string }) {
@@ -102,10 +59,10 @@ export function LlmStatus({ compact = false }: { compact?: boolean }) {
     <Link
       href="/nastaveni"
       className={cn(
-        "group flex items-center gap-2 rounded-[var(--radius-control)] border px-2.5 py-2 text-xs transition-colors",
+        "group flex items-center gap-2 rounded-[var(--radius-control)] border px-2.5 py-2 text-[13px] transition-colors",
         mounted && s
           ? "border-rule text-ink-soft hover:border-teal"
-          : "border-saffron/50 bg-saffron-wash text-saffron-ink hover:border-saffron",
+          : "border-rule bg-surface text-ink-soft hover:border-teal hover:text-ink",
       )}
     >
       <KeyRound className="size-3.5 shrink-0" />

@@ -23,7 +23,7 @@ export function TabsTrigger({ className, ...props }: ComponentProps<typeof TabsP
   return (
     <TabsP.Trigger
       className={cn(
-        "-mb-px inline-flex items-center gap-2 whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-sm font-medium text-slate transition-colors hover:text-ink data-[state=active]:border-teal data-[state=active]:text-ink [&_svg]:size-4",
+        "-mb-px inline-flex items-center gap-2 whitespace-nowrap border-b-2 border-transparent px-3 py-2.5 text-[15px] font-semibold text-slate transition-colors hover:text-ink data-[state=active]:border-fis data-[state=active]:text-ink [&_svg]:size-4",
         className,
       )}
       {...props}
@@ -59,7 +59,7 @@ export function Select({
         id={id}
         aria-label={ariaLabel}
         className={cn(
-          "inline-flex h-10 w-full items-center justify-between gap-2 rounded-[var(--radius-control)] border border-rule-strong bg-surface px-3 text-sm text-ink focus:border-teal focus:outline-none",
+          "inline-flex h-10 w-full items-center justify-between gap-2 rounded-[var(--radius-control)] border border-rule-strong bg-surface px-3 text-[15px] text-ink transition-[border-color,box-shadow] hover:border-slate/60 focus:border-teal focus:shadow-[0_0_0_3px_var(--teal-wash)] focus:outline-none data-[placeholder]:text-slate",
           className,
         )}
       >
@@ -79,7 +79,7 @@ export function Select({
               <SelectP.Item
                 key={o.value}
                 value={o.value}
-                className="relative flex cursor-pointer select-none items-center rounded-[var(--radius-control)] py-2 pl-8 pr-3 text-sm text-ink outline-none data-[highlighted]:bg-surface-2"
+                className="relative flex cursor-pointer select-none items-center rounded-[var(--radius-control)] py-2 pl-8 pr-3 text-[15px] text-ink outline-none data-[highlighted]:bg-teal-wash"
               >
                 <SelectP.ItemIndicator className="absolute left-2">
                   <Check className="size-4 text-teal" />
@@ -153,7 +153,7 @@ export function DialogContent({
           className,
         )}
       >
-        <DialogP.Title className="font-display text-lg font-semibold text-ink">{title}</DialogP.Title>
+        <DialogP.Title className="font-display text-xl font-bold text-ink">{title}</DialogP.Title>
         {description && (
           <DialogP.Description className="mt-1 text-sm text-slate">{description}</DialogP.Description>
         )}
@@ -189,7 +189,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-[var(--radius-control)] border px-1.5 py-0.5 text-xs font-medium",
+        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold",
         BADGE[tone],
         className,
       )}

@@ -2,7 +2,7 @@
 
 /**
  * ECharts in React: tree-shaken core, SVG renderer (crisp, accessible to tests), resizes with its
- * container, re-themes on light/dark. Every chart has a "show table" toggle (identity never colour-only,
+ * container. Every chart has a "show table" toggle (identity never colour-only,
  * values always readable).
  */
 import { BarChart, HeatmapChart, LineChart } from "echarts/charts";
@@ -17,10 +17,9 @@ import * as echarts from "echarts/core";
 import type { EChartsOption } from "echarts";
 import { SVGRenderer } from "echarts/renderers";
 import { Table2, LineChart as LineIcon } from "lucide-react";
-import { useTheme } from "next-themes";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { cn } from "../../lib/cn";
-import { THEMES, type ChartTheme } from "./theme";
+import { THEME, type ChartTheme } from "./theme";
 
 echarts.use([
   LineChart,
@@ -34,9 +33,15 @@ echarts.use([
   SVGRenderer,
 ]);
 
+/** The palette, with the page's own (next/font hashed) body family so chart text matches the UI. */
 export function useChartTheme(): ChartTheme {
-  const { resolvedTheme } = useTheme();
-  return THEMES[resolvedTheme === "dark" ? "dark" : "light"];
+  return useMemo(
+    () =>
+      typeof document === "undefined"
+        ? THEME
+        : { ...THEME, font: getComputedStyle(document.body).fontFamily },
+    [],
+  );
 }
 
 export function EChart({

@@ -396,7 +396,10 @@ export function createLiveSource(sessionId: string, opts: LiveSourceOptions = {}
       ),
     });
     // demo: no "Upravit křivky" (a new dataset needs the engine, the replay has only what was recorded)
-    emit({ type: "a2ui", message: readySurface(`ready-${datasetId}`, datasetId, demo, !demo) });
+    emit({
+      type: "a2ui",
+      message: readySurface(`ready-${datasetId}`, datasetId, demo, !demo, !info?.parent),
+    });
     // read-only (gallery): nothing can start a job, so no what-if suggestions
     emit({ type: "suggest", items: demo ? [] : suggestions });
     if (info?.parent) {

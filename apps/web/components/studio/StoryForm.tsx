@@ -1,11 +1,10 @@
 "use client";
 
-import { FileText, Paperclip, Play, X } from "lucide-react";
+import { FileText, KeyRound, Paperclip, Play, X } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useRef, useState, type KeyboardEvent, type SyntheticEvent } from "react";
 import { createSession, type CreateResult } from "../../lib/api";
-import { cn } from "../../lib/cn";
 import { useLlmSettings } from "../../lib/llmSettings";
 import {
   ACCEPTED_FILES,
@@ -179,16 +178,12 @@ export function StoryForm({
           <Paperclip />
           {t("attach")}
         </Button>
-        <span className="text-xs text-slate">{t("shortcut")}</span>
+        <span className="text-sm text-slate">{t("shortcut")}</span>
       </div>
 
-      <div
-        className={cn(
-          "rounded-[var(--radius-panel)] border p-4",
-          llm ? "border-rule bg-surface" : "border-saffron/40 bg-saffron-wash",
-        )}
-      >
-        <p className="text-sm text-ink">
+      <div className="rounded-[var(--radius-panel)] border border-rule bg-surface-2 p-4">
+        <p className="flex flex-wrap items-center gap-x-1.5 text-[15px] text-ink">
+          {!llm && <KeyRound className="size-4 text-slate" aria-hidden />}
           {llm ? t("withKey") : t("noKey")}{" "}
           {!llm && (
             <Link href="/nastaveni" className="font-medium text-teal underline-offset-4 hover:underline">
@@ -201,7 +196,7 @@ export function StoryForm({
             <button
               key={ex.label}
               type="button"
-              className="rounded-[var(--radius-control)] border border-rule-strong bg-surface px-3 py-1.5 text-sm text-ink-soft transition-colors hover:border-teal hover:text-ink"
+              className="rounded-full border border-rule-strong bg-surface px-3.5 py-1.5 text-sm text-ink transition-colors hover:border-teal hover:text-teal-strong"
               onClick={() => {
                 setCompany(ex.company);
                 setStory(ex.story);
