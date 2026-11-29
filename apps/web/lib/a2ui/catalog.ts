@@ -34,6 +34,7 @@ export const COMPONENTS = [
   "Table",
   "LineChart",
   "BarChart",
+  "Heatmap",
   // story (custom)
   "Steps",
   "StoryTimeline",
@@ -46,6 +47,7 @@ export const DATA_PROPS: Partial<Record<ComponentName, readonly string[]>> = {
   Table: ["rows"],
   LineChart: ["data"],
   BarChart: ["data"],
+  Heatmap: ["cells"],
   Steps: ["steps"],
   StoryTimeline: ["points"],
   TextField: ["value"],

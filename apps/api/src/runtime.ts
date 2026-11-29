@@ -14,6 +14,7 @@ import { datasetRepo, type DatasetRepo } from "./store/datasets";
 import { jobRepo, type JobRepo } from "./store/jobs";
 import { pgLlmCache } from "./store/llmCache";
 import { sessionRepo, type SessionRepo } from "./store/sessions";
+import { teaching, type Teaching } from "./teaching";
 
 export interface Runtime {
   handle: DbHandle;
@@ -23,6 +24,7 @@ export interface Runtime {
   files: DatasetFiles;
   ports: Ports;
   orchestrator: Orchestrator;
+  teaching: Teaching;
   llmCache: ReturnType<typeof pgLlmCache>;
   close(): Promise<void>;
 }
@@ -54,6 +56,7 @@ export async function createRuntime(
     maxJobsPerClient: cfg.maxJobsPerClient,
   });
   return {
+    teaching: teaching({ db: handle.db, ports, sessions, datasets, files }),
     handle,
     sessions,
     jobs,

@@ -1,0 +1,19 @@
+# ==============================================================================
+# Networks Configuration: Production (Narrata)
+# Description: Networks merged into the production stack at deploy time.
+#   - public-network:   the ingress network (external), owned by Infrastructure's shared Traefik.
+#                       It is shared by every project on the host, so services reach each other
+#                       over the private bridge below by project-scoped aliases, never here.
+#   - narrata (alias):  this project's PRIVATE bridge for api/worker/web/postgres traffic, named
+#                       narrata-internal-network-prod so it never collides on the VPS.
+# Naming: NAMING.md in the Infrastructure repository.
+# ==============================================================================
+
+networks:
+  public-network:
+    name: public-network
+    external: true
+
+  narrata:
+    name: narrata-internal-network-prod
+    driver: bridge

@@ -28,4 +28,6 @@ runs-*/
 .claude/worktrees/
 .worktrees/
 .DS_Store
-data/
+/data/
+__pycache__/
+*.pyc

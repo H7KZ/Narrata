@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { A2uiSurface } from "../../components/a2ui/Surface";
 import { COMPONENTS, validateComponents } from "../../lib/a2ui/catalog";
-import { EXAMPLES, type Example } from "../../lib/a2ui/playground";
+import { EXAMPLES, type Example } from "../support/playground";
 import { a2ui, path } from "../../lib/a2ui/protocol";
 import { createSurfaceStore } from "../../lib/a2ui/store";
 

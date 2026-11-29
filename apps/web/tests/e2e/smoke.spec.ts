@@ -1,24 +1,63 @@
 import { expect, test } from "@playwright/test";
 import { watchErrors } from "./helpers";
 
-// runs against the API with fake services (playwright.config.ts sets API_FAKE)
-test("landing: validation, examples, help, clear", async ({ page }) => {
-  const errors = watchErrors(page);
-  await page.goto("/");
-  await expect(page.getByRole("heading", { name: "JOJO" })).toBeVisible();
-  await expect(page.getByRole("img", { name: /Fakulta informatiky/ })).toBeVisible();
+const PAGES = [
+  { path: "/", heading: /propojené tabulky/ },
+  { path: "/studio", heading: "Nový příběh" },
+  { path: "/galerie", heading: "Galerie" },
+  { path: "/datasety", heading: "Moje datasety" },
+  { path: "/vyuka", heading: "Výuka" },
+  { path: "/api-docs", heading: "API" },
+  { path: "/nastaveni", heading: "Nastavení" },
+];
 
-  await page.getByRole("button", { name: "Odeslat", exact: true }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "Doplňte" })).toBeVisible();
+for (const p of PAGES)
+  test(`${p.path} renders without errors`, async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto(p.path);
+    await expect(page.getByRole("heading", { level: 1, name: p.heading })).toBeVisible();
+    expect(errors).toEqual([]);
+  });
 
+test("navigation rail reaches every section; the old /chat link redirects", async ({ page }) => {
+  await page.goto("/studio");
+  for (const name of ["Galerie", "Moje datasety", "Výuka", "API", "Nastavení", "Generátor"]) {
+    await page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name, exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  }
+  await page.goto("/chat");
+  await expect(page).toHaveURL(/\/studio$/);
+});
+
+test("language switch to English and back", async ({ page }) => {
+  await page.goto("/galerie");
+  await page.getByRole("radio", { name: "en" }).first().click();
+  await expect(page.getByRole("heading", { level: 1, name: "Gallery" })).toBeVisible();
+  await page.getByRole("radio", { name: "cs" }).first().click();
+  await expect(page.getByRole("heading", { level: 1, name: "Galerie" })).toBeVisible();
+});
+
+test("dark theme switches the palette", async ({ page }) => {
+  await page.goto("/nastaveni");
+  await page.getByRole("radio", { name: "Tmavý" }).first().click();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await page.getByRole("radio", { name: "Světlý" }).first().click();
+  await expect(page.locator("html")).not.toHaveClass(/dark/);
+});
+
+test("BYOK settings: saving a key shows it masked and sends headers with the next job", async ({ page }) => {
+  await page.goto("/nastaveni");
+  await page.getByLabel("API klíč").fill("sk-ant-e2e-test-0000");
+  await page.getByRole("button", { name: "Uložit" }).click();
+  await expect(page.getByText(/klíč sk-a…0000/)).toBeVisible();
+  await page.goto("/studio");
   await page.getByRole("button", { name: "Příklad: Dodavatel" }).click();
-  await expect(page.getByLabel("Firma")).not.toHaveValue("");
-  await page.getByRole("button", { name: "Vymazat" }).click();
-  await page.getByRole("button", { name: "Smazat" }).click();
-  await expect(page.getByLabel("Firma")).toHaveValue("");
-
-  await page.getByRole("button", { name: "Číst více" }).click();
-  await expect(page.getByText("Jak zadat příběh")).toBeVisible();
-  await page.getByRole("button", { name: "Zavřít" }).click();
-  expect(errors).toEqual([]);
+  const created = page.waitForRequest((r) => r.url().endsWith("/sessions") && r.method() === "POST");
+  await page.getByRole("button", { name: "Spustit agenty" }).click();
+  const headers = (await created).headers();
+  expect(headers["x-llm-provider"]).toBe("anthropic");
+  expect(headers["x-llm-key"]).toBe("sk-ant-e2e-test-0000");
+  await page.goto("/nastaveni");
+  await page.getByRole("button", { name: "Odstranit klíč" }).click();
+  await expect(page.getByText("Žádný klíč.", { exact: false })).toBeVisible();
 });

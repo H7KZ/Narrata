@@ -14,6 +14,9 @@ import { DemoCase } from "@narrata/schema/demo";
 import type { Scenario } from "@narrata/schema/scenario";
 import { createDataset, type JobDeps } from "./worker/jobs";
 
+/** Bump when the seeding itself changes: every case is seeded again on the next start. */
+const SEED_VERSION = 2;
+
 function compiled(raw: unknown, what: string): Scenario {
   const res = compileScenario(raw);
   if (!res.ok) throw new Error(`${what} does not compile: ${JSON.stringify(res.errors.slice(0, 3))}`);
@@ -27,7 +30,10 @@ export async function seedGallery(
 ): Promise<string[]> {
   const demoDir = join(scenariosDir, "demo");
   if (!existsSync(demoDir)) return [];
-  const existing = new Map((await deps.sessions.gallery()).map((g) => [g.slug, g.meta?.hash]));
+  // a case counts as seeded only when it finished (a restart mid-seed leaves it incomplete)
+  const existing = new Map(
+    (await deps.sessions.gallery()).map((g) => [g.slug, g.status === "ready" ? g.meta?.hash : "incomplete"]),
+  );
   const seeded: string[] = [];
   for (const file of readdirSync(demoDir)
     .filter((f) => f.endsWith(".json"))
@@ -35,7 +41,12 @@ export async function seedGallery(
     const caseText = readFileSync(join(demoDir, file), "utf8");
     const c = DemoCase.parse(JSON.parse(caseText));
     const scenarioText = readFileSync(join(scenariosDir, c.scenario), "utf8");
-    const hash = createHash("sha256").update(caseText).update(scenarioText).digest("hex").slice(0, 16);
+    const hash = createHash("sha256")
+      .update(`v${String(SEED_VERSION)}`)
+      .update(caseText)
+      .update(scenarioText)
+      .digest("hex")
+      .slice(0, 16);
     if (existing.get(c.id) === hash) continue;
     if (existing.has(c.id)) await deps.sessions.deleteGallery(c.id);
     await seedCase(deps, c, compiled(JSON.parse(scenarioText), c.scenario), {
@@ -63,6 +74,12 @@ async function seedCase(deps: JobDeps, c: DemoCase, scenario: Scenario, meta: Ga
     galleryMeta: meta,
   });
   const dir = sessions.runDir(id);
+  // the same event timeline a real run leaves behind, so the studio replays it like any session
+  const step = async (name: "01_company" | "02_model" | "03_influences" | "04_story" | "05_scenario") => {
+    await sessions.emit(id, { type: "cascade", event: { type: "step.started", step: name } });
+    await sessions.emit(id, { type: "cascade", event: { type: "step.done", step: name, cached: false } });
+  };
+  await sessions.emit(id, { type: "status", status: "drafting" });
   await writeJson(dir, "00_input.json", c.input);
   await writeJson(dir, "01_company.json", c.company);
   await writeJson(dir, "02_model.json", {
@@ -76,7 +93,11 @@ async function seedCase(deps: JobDeps, c: DemoCase, scenario: Scenario, meta: Ga
     curves: scenario.curves,
     expectations: scenario.expectations,
   });
+  for (const name of ["01_company", "02_model", "03_influences", "04_story"] as const) await step(name);
+  await sessions.update(id, { status: "awaiting_refinement" });
+  await sessions.update(id, { status: "generating" });
   await writeJson(dir, "05_scenario.json", scenario);
+  await step("05_scenario");
 
   const signal = new AbortController().signal;
   const seed = scenario.meta.seed;
@@ -105,6 +126,7 @@ async function seedCase(deps: JobDeps, c: DemoCase, scenario: Scenario, meta: Ga
       datasetId,
       DetectiveResult.parse(await ports.dataer.score(db, report)),
     );
+    await sessions.emit(id, { type: "detective.done", datasetId });
   }
   await sessions.update(id, { status: "ready" });
 }

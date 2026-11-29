@@ -176,6 +176,27 @@ describe("sessions REST", () => {
     expect(bad.status).toBe(400);
   });
 
+  it("GET dashboard returns a server-built A2UI subtree with bound values, cached after the first call", async () => {
+    const { client, h } = await setup();
+    const id = await create(client, h);
+    await client.sessions[":id"].commands.$post({ param: { id }, json: { type: "approve" } });
+    await h.idle(id);
+    const res = await h.app.request(`/sessions/${id}/datasets/dat1/dashboard`);
+    expect(res.status).toBe(200);
+    const { dashboard } = (await res.json()) as {
+      dashboard: {
+        components: { id: string; component: string; value?: unknown }[];
+        dataModel: { kpis: unknown[] };
+      };
+    };
+    expect(dashboard.components[0]).toMatchObject({ id: "db-root", component: "Column" });
+    const kpi = dashboard.components.find((n) => n.component === "Kpi");
+    expect(kpi?.value).toEqual({ "@path": "/dashboard/kpis/0/value" });
+    expect(dashboard.components.some((n) => n.component === "Heatmap")).toBe(true);
+    expect(await h.rt.datasets.dashboard(id, "dat1")).not.toBeNull();
+    expect((await h.app.request(`/sessions/${id}/datasets/dat9/dashboard`)).status).toBe(404);
+  });
+
   it("a command while busy → 409, cancel always accepted", async () => {
     let release!: () => void;
     const { client, h } = await setup({ gate: new Promise((r) => (release = r)) });

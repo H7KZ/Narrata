@@ -20,3 +20,4 @@ export { listTables, previewTable, PREVIEW_MAX_ROWS } from "./preview/tables";
 export { exportDataset, EXPORT_FORMATS, type ExportFormat, type ExportResult } from "./export/index";
 export { packRun, unpackRun, type PackedTable } from "./store/parquet";
 export { QueryTimeout } from "./store/duckdb";
+export { buildDashboard } from "./dashboard/build";

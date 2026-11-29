@@ -1,0 +1,156 @@
+# ==============================================================================
+# Workflow: Build Service (reusable)
+# Description: Builds and pushes a single service Docker image to GHCR.
+#              Called by deploy.yml for each selected service.
+#
+# Inputs: service, source_commit, environment, image_tag, version, no_cache
+# Outputs: image_tag (the CalVer version YYYY.MM.DD-<run number>), image_prefix
+#          image_digest (immutable registry manifest digest)
+# Also publishes the full source SHA tag for guarded manual production promotion.
+#
+# Runs on a GitHub-hosted runner (ubuntu-latest), never on the VPS: a Docker build there
+# would starve the stacks it serves. GHCR push uses GITHUB_TOKEN, so it needs no extra secrets.
+# Deploy jobs also use GitHub-hosted runners and verify the pinned host fingerprint.
+# ==============================================================================
+
+name: Build Service (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      service:
+        description: "Service to build: api (also runs the worker) | web"
+        required: true
+        type: string
+      source_commit:
+        required: true
+        type: string
+      environment:
+        required: true
+        type: string
+      image_tag:
+        required: true
+        type: string
+      version:
+        description: "Release version YYYY.MM.DD-<run number>: image tag, APP_VERSION, OCI version label"
+        required: true
+        type: string
+      no_cache:
+        type: boolean
+        default: false
+    outputs:
+      image_tag:
+        description: "Release version tag of this build (YYYY.MM.DD-<run number>)"
+        value: ${{ jobs.build.outputs.image_tag }}
+      image_prefix:
+        description: "Registry path prefix without registry host (e.g. h7kz/narrata)"
+        value: ${{ jobs.build.outputs.image_prefix }}
+      image_digest:
+        description: "Immutable registry image digest"
+        value: ${{ jobs.build.outputs.image_digest }}
+
+permissions:
+  contents: read
+
+jobs:
+  runner:
+    name: Pick runner
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      labels: ${{ steps.pick.outputs.labels }}
+    steps:
+      - id: pick
+        env:
+          GH_TOKEN: ${{ secrets.RUNNER_TOKEN }}
+          IS_FORK: ${{ github.event.pull_request.head.repo.fork == true }}
+        run: |
+          # self-hosted if an idle runner is online (and not a fork PR), else GitHub-hosted
+          labels='["ubuntu-latest"]'
+          if [ -n "$GH_TOKEN" ] && [ "$IS_FORK" != "true" ]; then
+            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runners?per_page=100"               --jq '[.runners[] | select(.status == "online" and .busy == false and ([.labels[].name] | index("self-hosted")))] | length' 2>/dev/null || echo 0)
+            if [ "${n:-0}" -gt 0 ]; then
+              labels='["self-hosted","Linux","X64","hetzner"]'
+            fi
+          fi
+          echo "labels=$labels" >> "$GITHUB_OUTPUT"
+          echo "Runner: $labels"
+
+  build:
+    name: Build and Push ${{ inputs.service }}
+    needs: runner
+    runs-on: ${{ fromJSON(needs.runner.outputs.labels) }}
+    timeout-minutes: 30
+
+    permissions:
+      contents: read
+      packages: write
+
+    outputs:
+      image_tag: ${{ steps.meta.outputs.image_tag }}
+      image_prefix: ${{ steps.meta.outputs.image_prefix }}
+      image_digest: ${{ steps.build-image.outputs.digest }}
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.source_commit }}
+
+      - name: Extract Metadata
+        id: meta
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}-[1-9][0-9]*$ ]] || { echo "::error::invalid version $VERSION"; exit 1; }
+          TAG="$VERSION"
+          PREFIX="$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')"
+          echo "image_tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "image_prefix=${PREFIX}" >> "$GITHUB_OUTPUT"
+          echo "::notice::Building ${{ inputs.service }} image with tag: ${TAG}"
+          echo "::notice::Image prefix: ${PREFIX}"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and Push
+        id: build-image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ./apps/${{ inputs.service }}/Dockerfile
+          push: true
+          no-cache: ${{ inputs.no_cache }}
+          tags: |
+            ghcr.io/${{ steps.meta.outputs.image_prefix }}/${{ inputs.service }}:${{ steps.meta.outputs.image_tag }}
+            ghcr.io/${{ steps.meta.outputs.image_prefix }}/${{ inputs.service }}:${{ inputs.source_commit }}
+            ghcr.io/${{ steps.meta.outputs.image_prefix }}/${{ inputs.service }}:${{ inputs.environment }}-${{ inputs.source_commit }}
+            ghcr.io/${{ steps.meta.outputs.image_prefix }}/${{ inputs.service }}:${{ inputs.environment == 'production' && 'latest' || 'dev-latest' }}
+          build-args: |
+            APP_VERSION=${{ steps.meta.outputs.image_tag }}
+            GIT_SHA=${{ inputs.source_commit }}
+          labels: |
+            org.opencontainers.image.revision=${{ inputs.source_commit }}
+            org.opencontainers.image.version=${{ inputs.version }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: ${{ !inputs.no_cache && format('type=gha,scope={0}-{1}', inputs.service, inputs.environment) || '' }}
+          cache-to: type=gha,mode=max,scope=${{ inputs.service }}-${{ inputs.environment }}
+          platforms: linux/amd64
+
+      - name: Summarize image digest
+        env:
+          SERVICE: ${{ inputs.service }}
+          DIGEST: ${{ steps.build-image.outputs.digest }}
+        run: |
+          echo "${SERVICE} image_digest=${DIGEST}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Log out of GitHub Container Registry
+        if: always()
+        run: docker logout ghcr.io

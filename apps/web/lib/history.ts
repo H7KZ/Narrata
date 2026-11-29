@@ -1,17 +1,18 @@
-/** Chat history in localStorage (the API has no session list). Newest first, max 20. */
+/** Sessions started in this browser (localStorage; the API has no session list). Newest first, max 30. */
+import { useSyncExternalStore } from "react";
 
 export type HistoryEntry = {
   id: string;
   company: string;
   story: string;
   createdAt: string;
-  demo: boolean;
-  /** which recorded demo case it replays (public/demo/<case>.json) */
-  demoCase?: string;
 };
 
-const KEY = "jojo.sessions";
-const MAX = 20;
+const KEY = "narrata.sessions";
+const MAX = 30;
+const listeners = new Set<() => void>();
+const EMPTY: HistoryEntry[] = [];
+let cached: { raw: string | null | undefined; value: HistoryEntry[] } = { raw: undefined, value: EMPTY };
 
 function storage(): Storage | null {
   try {
@@ -22,35 +23,52 @@ function storage(): Storage | null {
 }
 
 export function loadHistory(): HistoryEntry[] {
-  const raw = storage()?.getItem(KEY);
-  if (!raw) return [];
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as HistoryEntry[]).filter((e) => typeof e.id === "string") : [];
-  } catch {
-    return [];
+  const raw = storage()?.getItem(KEY) ?? null;
+  if (raw === cached.raw) return cached.value;
+  let value: HistoryEntry[] = EMPTY;
+  if (raw) {
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      value = Array.isArray(parsed)
+        ? (parsed as HistoryEntry[]).filter((e) => typeof e.id === "string" && typeof e.company === "string")
+        : EMPTY;
+    } catch {
+      value = EMPTY;
+    }
   }
+  cached = { raw, value };
+  return value;
+}
+
+function write(next: HistoryEntry[]): HistoryEntry[] {
+  storage()?.setItem(KEY, JSON.stringify(next));
+  for (const fn of listeners) fn();
+  return next;
 }
 
 export function remember(entry: HistoryEntry): HistoryEntry[] {
-  const next = [entry, ...loadHistory().filter((e) => e.id !== entry.id)].slice(0, MAX);
-  storage()?.setItem(KEY, JSON.stringify(next));
-  return next;
+  return write([entry, ...loadHistory().filter((e) => e.id !== entry.id)].slice(0, MAX));
 }
 
-/** Removes the chat from this browser's list only; the session stays on the API. */
+/** Removes the session from this browser's list only; it stays on the server until it expires. */
 export function forget(id: string): HistoryEntry[] {
-  const next = loadHistory().filter((e) => e.id !== id);
-  storage()?.setItem(KEY, JSON.stringify(next));
-  return next;
+  return write(loadHistory().filter((e) => e.id !== id));
 }
 
 export function findEntry(id: string): HistoryEntry | undefined {
   return loadHistory().find((e) => e.id === id);
 }
 
-/** URL of a chat: demo sessions replay their recorded case, real ones reconnect to the API. */
-export const chatHref = (e: Pick<HistoryEntry, "id" | "demo" | "demoCase">) =>
-  e.demo
-    ? `/chat?demo=${encodeURIComponent(e.demoCase ?? "1")}&s=${encodeURIComponent(e.id)}`
-    : `/chat?s=${encodeURIComponent(e.id)}`;
+export function useHistory(): HistoryEntry[] {
+  return useSyncExternalStore(
+    (fn) => {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    loadHistory,
+    () => EMPTY,
+  );
+}
+
+/** URL of a session in the studio. */
+export const chatHref = (e: Pick<HistoryEntry, "id">) => `/studio?s=${encodeURIComponent(e.id)}`;

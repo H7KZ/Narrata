@@ -40,6 +40,15 @@ describe("credentialsFromHeaders", () => {
       },
       /private/,
     ],
+    [
+      {
+        "x-llm-provider": "openai",
+        "x-llm-model": "m",
+        "x-llm-key": "k",
+        "x-llm-base-url": "https://x.cz/v1",
+      },
+      /OpenAI-kompatibiln/,
+    ],
   ])("rejects %j", (h, msg) => {
     const res = credentialsFromHeaders(headers(h), { allowEnvKeys: false });
     expect(res.ok).toBe(false);

@@ -22,6 +22,7 @@ import type {
   SessionStatus,
 } from "@narrata/schema/api";
 import { seal, type JobLlm } from "./credentials";
+import { dashboardSurface, type DashboardSurface } from "./a2ui/dashboard";
 import type { ExportFile, ExportFormat, Ports } from "./ports";
 import { periodErrors } from "./settings";
 import type { DatasetFiles } from "./store/datasetFiles";
@@ -71,6 +72,8 @@ export interface Orchestrator {
   tables(sessionId: string, datasetId: string): Promise<TableInfo[]>;
   preview(sessionId: string, datasetId: string, table: string, limit: number): Promise<TablePreview>;
   exportDataset(sessionId: string, datasetId: string, format: ExportFormat): Promise<ExportFile>;
+  /** Automatic dashboard of a dataset as an A2UI subtree (computed once, then cached). */
+  dashboard(sessionId: string, datasetId: string): Promise<DashboardSurface>;
   /** Current cascade artifact; NotFoundError if not produced yet. */
   artifact(sessionId: string, name: ArtifactName): Promise<unknown>;
   gallery(): Promise<GalleryItem[]>;
@@ -334,21 +337,33 @@ export function createOrchestrator(deps: OrchestratorDeps): Orchestrator {
       return { ...out, filename: `narrata-${id.slice(0, 8)}-${datasetId}${ext}` };
     },
 
+    async dashboard(id, datasetId) {
+      await datasetOf(id, datasetId);
+      let data = await datasets.dashboard(id, datasetId);
+      if (!data) {
+        data = await ports.dataer.dashboard((await dbOf(id, datasetId)).db);
+        await datasets.setDashboard(id, datasetId, data);
+      }
+      return dashboardSurface(data, await this.labels(id, datasetId));
+    },
+
     async detective(id, datasetId) {
       await datasetOf(id, datasetId);
       return datasets.detective(id, datasetId);
     },
 
     async gallery() {
-      return (await sessions.gallery()).map((g) => ({
-        slug: g.slug,
-        sessionId: g.id,
-        input: g.input,
-        datasets: g.datasets,
-        title: g.meta?.title ?? g.slug,
-        summary: g.meta?.summary ?? "",
-        tags: g.meta?.tags ?? [],
-      }));
+      return (await sessions.gallery())
+        .filter((g) => g.status === "ready")
+        .map((g) => ({
+          slug: g.slug,
+          sessionId: g.id,
+          input: g.input,
+          datasets: g.datasets,
+          title: g.meta?.title ?? g.slug,
+          summary: g.meta?.summary ?? "",
+          tags: g.meta?.tags ?? [],
+        }));
     },
   };
 }

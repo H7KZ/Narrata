@@ -109,6 +109,9 @@ export function sessionRoutes(orch: Orchestrator, hub: EventHub, opts: { allowEn
         "Cache-Control": "private, no-store",
       });
     })
+    .get("/:id/datasets/:d/dashboard", async (c) =>
+      c.json({ dashboard: await orch.dashboard(c.req.param("id"), c.req.param("d")) }),
+    )
     .get("/:id/datasets/:d/detective", async (c) =>
       c.json({ result: await orch.detective(c.req.param("id"), c.req.param("d")) }),
     )

@@ -1,4 +1,10 @@
-# Local development services. `make up` starts them; the API and worker run on the host (`pnpm dev`).
+# Local development services.
+#   make up / docker compose -f docker-compose.local.yml up -d postgres   Postgres only; api, worker and
+#                                                                         web run on the host (`pnpm dev`)
+#   docker compose -f docker-compose.local.yml --profile app up --build   the whole stack from the
+#                                                                         production Dockerfiles
+# With the `app` profile the web image is built with NEXT_PUBLIC_API_URL=http://localhost:4000 (no
+# local /api proxy): web on http://localhost:3000, api on http://localhost:4000.
 name: narrata-local
 
 services:
@@ -17,3 +23,61 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+
+  api:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      args:
+        APP_VERSION: local
+        GIT_SHA: local
+    image: narrata-local/api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment: &app-env
+      NODE_ENV: production
+      DATABASE_URL: postgres://narrata:narrata@postgres:5432/narrata
+      # Local-only key; production gets its own from the GitHub Environment (docs/deploy.md).
+      CREDENTIALS_SECRET: ${CREDENTIALS_SECRET:-0000000000000000000000000000000000000000000000000000000000000001}
+      CORS_ORIGIN: http://localhost:3000
+      APP_VERSION: local
+    tmpfs:
+      - /tmp:size=1g,mode=1777
+    ports:
+      - "127.0.0.1:4000:4000"
+
+  worker:
+    profiles: ["app"]
+    image: narrata-local/api
+    command: ["node", "--import", "tsx", "src/worker.ts"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      # the api service builds the shared image
+      api:
+        condition: service_started
+    environment:
+      <<: *app-env
+      WORKER_CONCURRENCY: "2"
+    tmpfs:
+      - /tmp:size=2g,mode=1777
+    # the image's HEALTHCHECK probes the api port, which the worker does not open
+    healthcheck:
+      test: ["CMD-SHELL", "kill -0 1"]
+      interval: 30s
+
+  web:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        APP_VERSION: local
+        NEXT_PUBLIC_API_URL: http://localhost:4000
+    image: narrata-local/web
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:3000:3000"

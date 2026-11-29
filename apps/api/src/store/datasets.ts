@@ -1,6 +1,7 @@
 /** Generated datasets: scenario, evidence, detective result and the tables as Parquet blobs. */
 import type { PackedTable } from "@narrata/analytics";
 import { DatasetEvidence, DetectiveResult } from "@narrata/schema/api";
+import { DashboardData } from "@narrata/schema/dashboard";
 import { MetricDiff } from "@narrata/schema/evidence";
 import type { Scenario } from "@narrata/schema/scenario";
 import type { Db } from "../db/client";
@@ -74,6 +75,25 @@ export function datasetRepo(db: Db) {
       await db
         .updateTable("datasets")
         .set({ detective: JSON.stringify(result) })
+        .where("session_id", "=", sessionId)
+        .where("id", "=", id)
+        .execute();
+    },
+
+    async dashboard(sessionId: string, id: string): Promise<DashboardData | null> {
+      const r = await db
+        .selectFrom("datasets")
+        .select("dashboard")
+        .where("session_id", "=", sessionId)
+        .where("id", "=", id)
+        .executeTakeFirst();
+      return r?.dashboard ? DashboardData.parse(r.dashboard) : null;
+    },
+
+    async setDashboard(sessionId: string, id: string, data: DashboardData): Promise<void> {
+      await db
+        .updateTable("datasets")
+        .set({ dashboard: JSON.stringify(data) })
         .where("session_id", "=", sessionId)
         .where("id", "=", id)
         .execute();

@@ -514,11 +514,13 @@ export function datasetSurface(
   demo = false,
   /** a what-if dataset: the comparison with its parent becomes a tab of this panel */
   compare?: CompareView,
-  /** export formats offered (default: all live, none in the demo); a recorded demo has its own files */
+  /** export formats offered (default: all) */
   formats?: readonly string[],
+  /** server-built automatic dashboard (A2UI subtree rooted at `db-root`, bindings under /dashboard) */
+  dashboard?: { components: ComponentNode[]; dataModel: Record<string, unknown> },
 ): A2uiMessage {
   const passed = d.expectations.filter((e) => e.pass).length;
-  const offered = EXPORT_FORMATS.filter((f) => (formats ? formats.includes(f.format) : !demo));
+  const offered = EXPORT_FORMATS.filter((f) => (formats ? formats.includes(f.format) : true));
   const exportNodes: ComponentNode[] = !offered.length
     ? []
     : [
@@ -593,12 +595,14 @@ export function datasetSurface(
         component: "Tabs",
         tabs: [
           { title: "Přehled", child: "overview" },
+          ...(dashboard ? [{ title: "Dashboard", child: "db-root" }] : []),
           { title: "Důkazy", child: "evidence" },
           ...(d.tables.length ? [{ title: "Tabulky", child: "tables" }] : []),
           ...(compare ? [{ title: `Porovnání s ${compare.a}`, child: "cmp-root" }] : []),
         ],
       },
       ...(compare ? compareNodes("cmp-", compare) : []),
+      ...(dashboard?.components ?? []),
       { id: "overview", component: "Column", gap: "md", children: ["chart", "hint"] },
       {
         id: "chart",
@@ -637,6 +641,7 @@ export function datasetSurface(
       expectations: d.expectations,
       passedLabel: `${String(passed)} / ${String(d.expectations.length)}`,
       tables: Object.fromEntries(d.tables.map((t) => [t.name, t.rows])),
+      ...(dashboard && { dashboard: dashboard.dataModel }),
       ...(compare && {
         compare: {
           question: compare.question,
@@ -675,9 +680,13 @@ export function readySurface(id: string, datasetId: string, demo = false, live =
         id: "detect",
         component: "Button",
         variant: "primary",
-        label: "Spustit detektiva",
+        label: demo ? "Ukázat detektiva" : "Spustit detektiva",
         action: {
-          event: { name: "detect", userMessage: "Spusť slepého detektiva.", context: { datasetId } },
+          event: {
+            name: "detect",
+            userMessage: demo ? "Ukaž, co našel slepý detektiv." : "Spusť slepého detektiva.",
+            context: { datasetId },
+          },
         },
       },
       {

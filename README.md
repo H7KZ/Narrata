@@ -1,64 +1,77 @@
-# Story2Data — 4FIS Hackathon 2026
+# Narrata
 
-Generátor propojených datasetů, ve kterých je zadaný příběh **kauzálně zapsaný v záznamech**, ne jen popsaný (výzva FIS VŠE).
+**Z příběhu firmy propojené tabulky. A důkaz, že se v nich ten příběh opravdu stal.**
+Studentský projekt · FIS VŠE
 
-Zadáš příběh („dodavatel začne v březnu zpožďovat dodávky“) a firmu. Agenti z toho sestaví konfiguraci, deterministický engine z ní vygeneruje tabulky a nezávislé kontroly ověří, že příběh v datech opravdu je.
+Narrata turns a business story ("from March one supplier starts delivering late") into linked relational
+data in which that story causally happened, and proves it: SQL hypotheses on an isolated copy of the data
+and a blind detective that has to find the story without hints.
 
-## Jak to funguje
+- **Generátor**: story → agents draft a causal model and an editable timeline → deterministic engine →
+  dataset with evidence, automatic dashboard, tables, detective, what-if comparisons and exports
+  (CSV, Parquet, Excel, DuckDB).
+- **Galerie**: curated stories with real data, explorable without a key.
+- **Výuka**: a lecturer turns a dataset into an assignment; students submit findings that are scored
+  against the hidden story; the story is revealed when the lecturer decides.
+- **API**: the same REST endpoints, documented as OpenAPI 3.1 (`/api/openapi.json`, `/api-docs`).
+- **Bring your own key**: Anthropic, OpenAI, Google, Mistral, Groq, OpenRouter or any
+  OpenAI-compatible server. The key stays in the browser; the server holds it encrypted only while a job runs.
+
+## How it works
 
 ```mermaid
 flowchart LR
-    story["Příběh + firma"] --> cascade["Kaskáda agentů<br/>A1–A5 (LLM)"]
-    cascade --> scenario[("scenario.json")]
-    scenario --> engine["Engine<br/>deterministický, seed"]
-    engine --> db[("DuckDB")]
-    db --> evidence["Důkaz<br/>SQL hypotézy + grafy"]
-    db --> detective["Slepý detektiv<br/>LLM nad daty"]
-    db --> compare["Porovnání<br/>běh A vs B"]
-    scenario -. "chyby kompilace" .-> cascade
+    story["Story + company"] --> agents["Agents A1–A5<br/>(your LLM key)"]
+    agents --> scenario[("scenario.json")]
+    scenario --> engine["Deterministic engine<br/>seed → same data"]
+    engine --> pg[("Postgres<br/>Parquet blobs")]
+    pg --> evidence["Evidence<br/>SQL on a sandbox"]
+    pg --> dashboard["Dashboard<br/>A2UI from the server"]
+    pg --> detective["Blind detective"]
+    pg --> teaching["Výuka<br/>scored submissions"]
 ```
 
-Tři pravidla, na kterých vše stojí:
+Three rules hold everything together:
 
-1. **LLM píše jen konfiguraci**, nikdy řádky dat ani kód.
-2. **Engine je deterministický**: stejný scénář + seed ⇒ stejná data.
-3. **Příběh jen přes křivky na parametrech.** Výsledné metriky (tržby, stížnosti) z nich musí vyplynout.
+1. **The LLM writes only configuration**, never data rows or code.
+2. **The engine is deterministic**: same scenario + seed ⇒ the same data.
+3. **The story lives only in curves on parameters.** Outcomes (revenue, complaints) must emerge.
 
-## Struktura repa
+## Repository
 
-Jedna backendová služba (`api`), ostatní služby volá jako obyčejné funkce.
+| Path                 | What                                                                       |
+| -------------------- | -------------------------------------------------------------------------- |
+| `apps/web`           | Next.js 16 UI (design system, studio, gallery, Výuka, API docs, settings)  |
+| `apps/api`           | Hono REST + SSE API **and** the worker (one image, two commands), Postgres |
+| `packages/schema`    | zod contract, single source of truth                                       |
+| `packages/engine`    | compiler + pure deterministic engine                                       |
+| `packages/agents`    | LLM agents A1–A5, what-if                                                  |
+| `packages/analytics` | DuckDB compute: evidence, dashboard, detective, exports, Parquet packing   |
+| `packages/llm`       | the only LLM entry point: providers, BYOK, SSRF guard, cache               |
+| `deployment/`        | production / development compose, toolkit, backups                         |
 
-```mermaid
-flowchart TD
-    frontend["apps/web<br/>Next.js UI"] -- REST --> api["apps/api<br/>Hono + CLI"]
-    api --> cascade["packages/agents<br/>agenti A1–A5"]
-    api --> dataer["packages/analytics<br/>DuckDB, důkaz, detektiv"]
-    cascade --> noiser["packages/engine<br/>compiler + engine"]
-    cascade --> dataer
-    noiser --> schema["packages/schema<br/>zod kontrakt"]
-    dataer --> schema
-    cascade --> llm["packages/llm<br/>LLM + cache"]
-    dataer --> llm
-```
-
-## Start
+## Develop
 
 ```sh
 pnpm install
-cp .env.example .env   # doplň ANTHROPIC_API_KEY
-pnpm dev               # API http://localhost:4000, UI http://localhost:3000
-pnpm demo              # totéž offline z nahrané LLM cache, bez API klíče
+make up                  # Postgres 17 on 127.0.0.1:45432 (docker-compose.local.yml)
+pnpm dev                 # API + worker :4000, UI :3000
+pnpm verify:fast         # boundaries, typecheck, lint, unit tests
+pnpm verify              # + format, all tests (needs Postgres), build
+pnpm test:e2e            # Playwright: smoke, full flow, Výuka, screenshot review
+pnpm evals               # replay the recorded agent runs offline
 ```
 
-## Ověření
+Without a key, only recorded examples replay (no LLM spend). Add your key in the app under
+**Nastavení**, or for local development set `ALLOW_ENV_KEYS=1` and a provider key in `.env`.
 
-```sh
-pnpm verify:fast   # hranice + typecheck + lint + unit testy (~30 s)
-pnpm verify        # vše včetně formátu, všech testů a buildu
-```
+## Deploy
 
-## Kam dál
+Same pattern as the other H7KZ services: GHCR images, the pinned toolkit, Traefik on the shared VPS.
+Development deploys from `main`, production by promotion. Runbook: [docs/deploy.md](docs/deploy.md).
 
-- [SPEC.md](SPEC.md) — specifikace a kontrakt scénáře
-- [AGENTS.md](AGENTS.md) — pravidla pro vývoj, git workflow a AI agenty
-- [docs/](docs/) — návrh kaskády, demo data, rozhodnutí, gotchas
+## More
+
+- [AGENTS.md](AGENTS.md): rules for contributors and coding agents
+- [docs/decisions.md](docs/decisions.md): decisions log
+- [SPEC.md](SPEC.md): the scenario contract and engine semantics

@@ -35,7 +35,11 @@ export function llmFactory(opts: { cache: LlmCache; recordingsDir: string }): Ll
         return createLlm({ cache: replay, offline: true, model: REPLAY_MODEL, modelBySchema: {} });
       case "byok":
         return createLlm({
-          cache: llm.credentials.provider === "openai-compatible" ? jobCache() : shared,
+          // trust follows the endpoint: anything with a user-supplied URL stays out of the shared cache
+          cache:
+            llm.credentials.provider === "openai-compatible" || llm.credentials.baseURL !== undefined
+              ? jobCache()
+              : shared,
           offline: false,
           model: llm.model,
           modelBySchema: {},

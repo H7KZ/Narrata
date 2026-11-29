@@ -11,6 +11,7 @@ import { fakePorts, type FakeOptions } from "../../src/adapters/fake";
 import { createApp } from "../../src/app";
 import { loadConfig, type ApiConfig } from "../../src/config";
 import { createDb } from "../../src/db/client";
+import { migrate } from "../../src/db/migrations";
 import { createListener, type Listener } from "../../src/db/notify";
 import { createEventHub } from "../../src/http/eventHub";
 import type { RequestContext } from "../../src/orchestrator";
@@ -20,6 +21,23 @@ import { startWorker, type Worker } from "../../src/worker/runner";
 
 export const TEST_DATABASE_URL =
   process.env.TEST_DATABASE_URL ?? "postgres://narrata:narrata@127.0.0.1:45432/narrata_test";
+
+/**
+ * Kysely's migrator introspects the tables of every schema; a test file dropping its schema at the same
+ * moment makes that catalog scan fail ("schema t_… does not exist"). Migrations and drops of test
+ * schemas therefore take one advisory lock (held on a dedicated connection).
+ */
+const SCHEMA_LOCK = 482_017;
+async function withSchemaLock<T>(fn: () => Promise<T>): Promise<T> {
+  const admin = createDb(TEST_DATABASE_URL, { max: 1 });
+  try {
+    await sql`SELECT pg_advisory_lock(${SCHEMA_LOCK})`.execute(admin.db);
+    return await fn();
+  } finally {
+    await sql`SELECT pg_advisory_unlock(${SCHEMA_LOCK})`.execute(admin.db).catch(() => undefined);
+    await admin.close();
+  }
+}
 
 export const CTX: RequestContext = { clientHash: "test-client", llm: { mode: "replay" } };
 
@@ -59,14 +77,22 @@ export async function harness(
   } = {},
 ): Promise<Harness> {
   const schema = opts.schema ?? newSchema();
-  const admin = createDb(TEST_DATABASE_URL, { max: 1 });
-  await sql.raw(`CREATE SCHEMA IF NOT EXISTS ${schema}`).execute(admin.db);
-  await admin.close();
   const url = withSearchPath(TEST_DATABASE_URL, schema);
+  await withSchemaLock(async () => {
+    const admin = createDb(TEST_DATABASE_URL, { max: 1 });
+    await sql.raw(`CREATE SCHEMA IF NOT EXISTS ${schema}`).execute(admin.db);
+    await admin.close();
+    const scoped = createDb(url, { max: 1 });
+    try {
+      await migrate(scoped.db as never);
+    } finally {
+      await scoped.close();
+    }
+  });
   const cfg = loadConfig({ NODE_ENV: "test", DATABASE_URL: url, MAX_JOBS_PER_CLIENT: "20", ...opts.env });
   const scenario = loadScenarioFixture("supplier_delay") as Scenario;
   const fake = fakePorts({ scenario, ...opts });
-  const rt = await createRuntime(cfg, { ports: opts.ports ?? fake.ports, poolMax: 4 });
+  const rt = await createRuntime(cfg, { ports: opts.ports ?? fake.ports, poolMax: 4, migrate: false });
   const listener = createListener(url);
   const hub = createEventHub(listener);
   const worker =
@@ -85,7 +111,7 @@ export async function harness(
           heartbeatMs: opts.heartbeatMs ?? 40,
           staleMs: opts.staleMs ?? 60_000,
         });
-  const app = createApp(cfg, { orchestrator: rt.orchestrator, hub, db: rt.handle.db });
+  const app = createApp(cfg, { orchestrator: rt.orchestrator, teaching: rt.teaching, hub, db: rt.handle.db });
 
   return {
     cfg,
@@ -119,9 +145,11 @@ export async function harness(
       await rt.close();
     },
     async drop() {
-      const a = createDb(TEST_DATABASE_URL, { max: 1 });
-      await sql.raw(`DROP SCHEMA IF EXISTS ${schema} CASCADE`).execute(a.db);
-      await a.close();
+      await withSchemaLock(async () => {
+        const a = createDb(TEST_DATABASE_URL, { max: 1 });
+        await sql.raw(`DROP SCHEMA IF EXISTS ${schema} CASCADE`).execute(a.db);
+        await a.close();
+      });
     },
   };
 }

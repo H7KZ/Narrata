@@ -11,7 +11,7 @@ import { Button, CheckBox, ChoicePicker, DateTimeInput, Slider, TextField } from
 import { CurveEditor } from "./curve";
 import { PeriodPicker } from "./period";
 import { Kpi, Table } from "./data";
-import { BarChart, LineChart } from "./charts";
+import { BarChart, Heatmap, LineChart } from "./charts";
 import { Steps, StoryTimeline } from "./story";
 
 /** Catalog name → React implementation. Adding a component: catalog.ts COMPONENTS + here + docs/design/components.md. */
@@ -36,6 +36,7 @@ export const REGISTRY: Registry & Record<ComponentName, ComponentType<NodeProps>
   Kpi,
   Table,
   LineChart,
+  Heatmap,
   BarChart,
   Steps,
   StoryTimeline,

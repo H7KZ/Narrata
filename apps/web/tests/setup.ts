@@ -18,3 +18,13 @@ Object.assign(HTMLDialogElement.prototype, {
 
 // jsdom has no layout: "Otevřít data" scrolls with scrollIntoView
 Element.prototype.scrollIntoView = function scrollIntoView() {};
+
+// jsdom has no ResizeObserver (Radix measures controls with it)
+if (!("ResizeObserver" in globalThis))
+  Object.assign(globalThis, {
+    ResizeObserver: class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  });

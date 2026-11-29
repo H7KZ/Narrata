@@ -1,0 +1,212 @@
+# ==============================================================================
+# Workflow: GHCR Registry Cleanup
+# Description: Retention-based deletion of old container image versions in GHCR.
+#              Keeps the newest KEEP_NEWEST tagged versions per package, any
+#              version tagged latest/prod/current/*-latest, and any digest listed
+#              in the protected_digests input. Untagged versions (attestations,
+#              child manifests) are never deleted.
+#
+#              Every digest a release retained on the VPS references (current, previous and
+#              the newest snapshots the toolkit keeps) is read over SSH and protected; if that
+#              read fails, nothing is deleted. Scheduled runs delete; a manual dispatch is a
+#              dry run unless dry_run is unticked.
+# ==============================================================================
+
+name: Cleanup Registry
+run-name: Cleanup Registry · ${{ (github.event_name == 'schedule' || inputs.dry_run == false) && 'delete' || 'dry-run' }}
+
+on:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+    inputs:
+      keep_newest:
+        description: Keep this many newest tagged versions per package
+        required: false
+        type: number
+        default: 6
+      min_age_days:
+        description: Keep versions younger than this many days
+        required: false
+        type: number
+        default: 7
+      packages:
+        description: Comma or space separated service names to clean (empty = all)
+        required: false
+        type: string
+        default: ""
+      dry_run:
+        description: Only log what would be deleted (manual runs; scheduled runs delete)
+        required: true
+        type: boolean
+        default: true
+      protected_digests:
+        description: "Digests to keep (sha256:..., space, comma or newline separated): deployed, previous and rollback images"
+        required: false
+        type: string
+        default: ""
+
+concurrency:
+  group: registry-cleanup
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  runner:
+    name: Pick runner
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      labels: ${{ steps.pick.outputs.labels }}
+    steps:
+      - id: pick
+        env:
+          GH_TOKEN: ${{ secrets.RUNNER_TOKEN }}
+          IS_FORK: ${{ github.event.pull_request.head.repo.fork == true }}
+        run: |
+          # self-hosted if an idle runner is online (and not a fork PR), else GitHub-hosted
+          labels='["ubuntu-latest"]'
+          if [ -n "$GH_TOKEN" ] && [ "$IS_FORK" != "true" ]; then
+            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runners?per_page=100"               --jq '[.runners[] | select(.status == "online" and .busy == false and ([.labels[].name] | index("self-hosted")))] | length' 2>/dev/null || echo 0)
+            if [ "${n:-0}" -gt 0 ]; then
+              labels='["self-hosted","Linux","X64","hetzner"]'
+            fi
+          fi
+          echo "labels=$labels" >> "$GITHUB_OUTPUT"
+          echo "Runner: $labels"
+
+  validate:
+    name: Validate inputs
+    needs: runner
+    runs-on: ${{ fromJSON(needs.runner.outputs.labels) }}
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      packages: ${{ steps.inputs.outputs.packages }}
+    steps:
+      - id: inputs
+        env:
+          KEEP_NEWEST: ${{ github.event_name == 'workflow_dispatch' && format('{0}', inputs.keep_newest) || '6' }}
+          MIN_AGE_DAYS: ${{ github.event_name == 'workflow_dispatch' && format('{0}', inputs.min_age_days) || '7' }}
+          PACKAGES: ${{ inputs.packages }}
+          PROTECTED: ${{ inputs.protected_digests }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re
+          for key in ('KEEP_NEWEST', 'MIN_AGE_DAYS'):
+              if not re.fullmatch(r'[0-9]+', os.environ[key]):
+                  raise SystemExit(key + ' must be a nonnegative integer')
+          protected = re.split(r'[\s,]+', os.environ['PROTECTED'].strip())
+          if any(value and not re.fullmatch(r'sha256:[a-f0-9]{64}', value) for value in protected):
+              raise SystemExit('protected_digests must contain only full sha256 digests')
+          services = re.split(r'[\s,]+', os.environ['PACKAGES'].strip()) if os.environ['PACKAGES'].strip() else ['api', 'web']
+          if len(services) != len(set(services)) or not set(services) <= {'api', 'web'}:
+              raise SystemExit('packages must be distinct repository service names')
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write('packages=' + json.dumps(['narrata/' + name for name in services]) + '\n')
+          PY
+  deployed:
+    name: Read retained release digests
+    needs: [runner, validate]
+    runs-on: ${{ fromJSON(needs.runner.outputs.labels) }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      digests: ${{ steps.digests.outputs.digests }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Verify toolkit pin
+        run: bash deployment/toolkit verify
+      - name: List digests of retained releases on the VPS
+        id: read
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ vars.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.SSH_PORT }}
+          fingerprint: ${{ secrets.SSH_HOST_FINGERPRINT }}
+          command_timeout: 2m
+          capture_stdout: true
+          script: |
+            set -euo pipefail
+            python3 - <<'PY'
+            import glob, json, os
+            seen = set()
+            for path in glob.glob(os.path.expanduser("~/narrata/versions/*/*/image-digests.json")):
+                with open(path, encoding="utf-8") as handle:
+                    seen.update(json.load(handle)["services"].values())
+            print("DIGESTS " + " ".join(sorted(seen)))
+            PY
+      - name: Validate digests
+        id: digests
+        env:
+          STDOUT: ${{ steps.read.outputs.stdout }}
+        run: |
+          set -euo pipefail
+          line="$(grep '^DIGESTS ' <<<"$STDOUT" | tail -1)"
+          digests="${line#DIGESTS }"
+          for digest in $digests; do
+            [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]] || { echo "::error::unexpected digest $digest"; exit 1; }
+          done
+          [[ -n "$digests" ]] || echo '::warning::no retained releases found on the VPS'
+          echo "digests=$digests" >>"$GITHUB_OUTPUT"
+          echo "Protected from the VPS: ${digests:-none}" >>"$GITHUB_STEP_SUMMARY"
+  cleanup:
+    needs: [runner, validate, deployed]
+    name: Cleanup ${{ matrix.package }}
+    runs-on: ${{ fromJSON(needs.runner.outputs.labels) }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.validate.outputs.packages) }}
+    steps:
+      - name: Prune old versions
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PACKAGE: ${{ matrix.package }}
+          OWNER: ${{ github.repository_owner }}
+          DRY_RUN: ${{ (github.event_name == 'schedule' || inputs.dry_run == false) && 'false' || 'true' }}
+          PROTECTED: ${{ format('{0} {1}', inputs.protected_digests, needs.deployed.outputs.digests) }}
+          KEEP_NEWEST: ${{ github.event_name == 'workflow_dispatch' && format('{0}', inputs.keep_newest) || '6' }}
+          MIN_AGE_DAYS: ${{ github.event_name == 'workflow_dispatch' && format('{0}', inputs.min_age_days) || '7' }}
+        run: |
+          set -euo pipefail
+          enc="${PACKAGE//\//%2F}"
+          base="users/${OWNER}/packages/container/${enc}/versions"
+          gh api --paginate "${base}?per_page=100" --jq '.[]' | jq -s 'sort_by(.created_at) | reverse' > versions.json
+          total="$(jq 'length' versions.json)"
+          untagged="$(jq '[.[] | select((.metadata.container.tags // []) | length == 0)] | length' versions.json)"
+          echo "::notice::${PACKAGE}: ${total} versions (${untagged} untagged, never deleted); keep newest ${KEEP_NEWEST}; dry_run=${DRY_RUN}"
+          jq -r --argjson keep "$KEEP_NEWEST" --argjson age "$MIN_AGE_DAYS" --arg prot "$PROTECTED" '
+              ([$prot | scan("sha256:[0-9a-f]+")]) as $p
+              | [.[] | select((.metadata.container.tags // []) | length > 0)]
+              | to_entries[]
+              | .key as $i | .value as $v | ($v.metadata.container.tags) as $t
+              | (if $i < $keep then "keep-newest"
+                    elif ($v.created_at | fromdateiso8601) > (now - $age * 86400) then "keep-age"
+                    elif ($t | any(test("^(latest|prod|current)$") or test("-latest$"))) then "keep-tag"
+                    elif ($p | index($v.name)) then "keep-protected"
+                    else "delete" end) as $a
+              | [$a, ($v.id | tostring), $v.name, ($t | join(",")), $v.created_at] | @tsv
+          ' versions.json > plan.tsv
+          cat plan.tsv
+          del=0
+          while IFS=$'\t' read -r action id digest tags created; do
+              [ "$action" = delete ] || continue
+              del=$((del + 1))
+              if [ "$DRY_RUN" = true ]; then
+                  echo "DRY-RUN would delete id=${id} ${digest} tags=${tags} created=${created}"
+              else
+                  echo "Deleting id=${id} ${digest} tags=${tags} created=${created}"
+                  gh api -X DELETE "${base}/${id}"
+              fi
+          done < plan.tsv
+          echo "### ${PACKAGE}: ${del} to delete (dry_run=${DRY_RUN})" >> "$GITHUB_STEP_SUMMARY"

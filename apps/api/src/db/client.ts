@@ -4,6 +4,8 @@ import type { DB } from "./schema";
 
 // bigint (jobs.id, count(*)) as string, never a lossy number
 pg.types.setTypeParser(pg.types.builtins.INT8, (v) => v);
+// DATE as the ISO text it is (never a local-time Date that shifts a day)
+pg.types.setTypeParser(pg.types.builtins.DATE, (v) => v);
 
 export type Db = Kysely<DB>;
 
