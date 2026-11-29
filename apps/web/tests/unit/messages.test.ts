@@ -49,6 +49,7 @@ describe("messages", () => {
       recall: 50,
       reviewed: 1,
       avg: 50,
+      status: 500,
     };
     for (const k of keys(messages)) t(k as never, sample as never);
     expect(errors).toEqual([]);

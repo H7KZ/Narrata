@@ -32,6 +32,7 @@ export function StoryForm({
   onSent?: (info: SessionInfo) => void;
 }) {
   const t = useTranslations("studio");
+  const tc = useTranslations("common");
   const llm = useLlmSettings();
   const [company, setCompany] = useState("");
   const [story, setStory] = useState("");
@@ -79,7 +80,7 @@ export function StoryForm({
       else
         showError({
           field: result.field ?? "story",
-          message: result.message,
+          message: result.reason ? tc(result.reason, { status: result.status ?? 0 }) : result.message,
           invalid: Boolean(result.field),
         });
     } catch {

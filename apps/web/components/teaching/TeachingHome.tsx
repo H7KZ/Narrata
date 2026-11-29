@@ -203,10 +203,15 @@ export function TeachingHome() {
         </div>
       </section>
       <aside className="flex flex-col gap-10">
-        <StepList
-          title={t("howTitle")}
-          steps={(["how1", "how2", "how3", "how4"] as const).map((k) => t(k))}
-        />
+        <div>
+          <StepList
+            title={t("howTitle")}
+            steps={(["how1", "how2", "how3", "how4"] as const).map((k) => t(k))}
+          />
+          <p className="mt-4 rounded-[var(--radius-control)] bg-surface-2 px-3 py-2 text-sm leading-relaxed text-ink-soft">
+            {t("hiring")}
+          </p>
+        </div>
         <section>
           <h2 className="text-lg font-bold text-ink">{t("mine")}</h2>
           {owned.length === 0 ? (

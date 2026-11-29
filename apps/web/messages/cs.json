@@ -29,37 +29,39 @@
     "skipToContent": "Přeskočit na obsah",
     "copy": "Kopírovat",
     "copied": "Zkopírováno",
-    "copyFailed": "Kopírování se nepovedlo. Označte text a stiskněte Ctrl+C."
+    "copyFailed": "Kopírování se nepovedlo. Označte text a stiskněte Ctrl+C.",
+    "serverDown": "Server teď neodpovídá. Zkuste to za chvíli.",
+    "sendFailed": "Odeslání se nepovedlo (kód {status}). Zkuste to znovu."
   },
   "llm": {
-    "none": "Bez klíče: jen nahrané ukázky",
+    "none": "Režim ukázek: pro vlastní příběh přidejte klíč",
     "using": "{provider} · {model}",
     "setUp": "Přidat klíč"
   },
   "landing": {
-    "headline": "Z příběhu firmy propojené tabulky. A důkaz, že se v nich ten příběh opravdu stal.",
-    "lede": "Napíšete, co se ve firmě děje. Narrata z toho sestaví kauzální model, deterministicky vygeneruje relační data a nezávislými kontrolami ověří, že v nich příběh je.",
+    "headline": "Napište, co se ve firmě stalo. Dostanete data, ve kterých to opravdu je.",
+    "lede": "Popíšete firmu a co se v ní změní. Narrata dopočítá, jak se to projeví v objednávkách, skladu i tržbách, a ověří, že to v datech opravdu najdete.",
     "ctaStart": "Napsat příběh",
-    "ctaGallery": "Prohlédnout galerii",
+    "ctaGallery": "Ukázka bez klíče",
     "heroStory": "Od března začne jeden dodavatel zpožďovat dodávky.",
     "heroCaption": "Tržby nikdo nenastavoval. Klesly, protože chyběl sklad.",
     "howTitle": "Jak to funguje",
     "steps": {
       "story": {
         "title": "Příběh",
-        "body": "Firma a co se v ní stane, běžnou češtinou."
+        "body": "Firma a co se v ní stane, obyčejnou češtinou."
       },
       "model": {
-        "title": "Kauzální model",
-        "body": "Agenti navrhnou entity, procesy a křivky parametrů. Výsledky jako tržby se nenastavují, musí vyplynout."
+        "title": "Co ovlivňuje co",
+        "body": "Agenti navrhnou tabulky, procesy a jak se v čase mění. Výsledky jako tržby se nenastavují, musí vyplynout."
       },
       "engine": {
-        "title": "Deterministický engine",
-        "body": "Stejný scénář a seed dají stejná data. Každý záznam nese cizí klíče ke svému zdroji."
+        "title": "Generování dat",
+        "body": "Stejné zadání dá vždy stejná data a každý záznam ví, odkud pochází."
       },
       "proof": {
-        "title": "Důkaz",
-        "body": "SQL hypotézy na izolované kopii dat a slepý detektiv, který příběh hledá bez nápovědy."
+        "title": "Kontrola",
+        "body": "Testy ověří, že se příběh v datech projevil, a nezávislý agent ho zkusí najít naslepo."
       }
     },
     "forTitle": "Komu se hodí",
@@ -74,11 +76,11 @@
       },
       "analysts": {
         "title": "Analytikům a BI",
-        "body": "Hvězdicové schéma, export do Parquetu, CSV, Excelu i SQL. Dashboard s grafy nad ověřeným SQL."
+        "body": "Data v Excelu, CSV, Parquetu i DuckDB a hotový dashboard nad ověřenými čísly."
       },
       "business": {
         "title": "Firmám",
-        "body": "Syntetická data bez citlivých údajů pro demo, školení a testování AI agentů s ground truth."
+        "body": "Realistická data bez citlivých údajů: na demo, školení i testy AI agentů se známou odpovědí."
       }
     },
     "galleryTitle": "Hotové příběhy v galerii",
@@ -90,7 +92,34 @@
     "galleryAll": "Celá galerie",
     "source": "Zdrojový kód",
     "heroLate": "zpožděné dodávky",
-    "heroRevenue": "tržby"
+    "heroRevenue": "tržby",
+    "biz": {
+      "title": "Narrata pro firmy",
+      "lede": "Data, ve kterých se něco děje, a víte přesně co. Bez dat zákazníků, bez účtu, s vlastním klíčem.",
+      "cta": "Vyzkoušet na ukázce",
+      "items": {
+        "demo": {
+          "title": "Demo pro obchod a produkt",
+          "body": "Dashboard, ve kterém se něco stane. Ne náhodná čísla, ale příběh, který zákazník pozná."
+        },
+        "training": {
+          "title": "Školení BI a dashboardů",
+          "body": "Power BI, Tableau nebo SQL nad daty, kde existuje správná odpověď."
+        },
+        "agents": {
+          "title": "Testy pipeline a AI agentů",
+          "body": "Víte, co má váš agent v datech najít, a změříte, kolik toho opravdu našel."
+        },
+        "onboarding": {
+          "title": "Zaučení analytiků",
+          "body": "První týden na datech, která vypadají jako vaše, ale nic neprozradí."
+        },
+        "hiring": {
+          "title": "Pohovory a testové úlohy",
+          "body": "Úloha ve Výuce: každý kandidát odevzdá zjištění a vyhodnotí se stejně."
+        }
+      }
+    }
   },
   "settings": {
     "title": "Nastavení",
@@ -144,7 +173,7 @@
     "companyHint": "Obor, velikost, co prodává nebo dělá.",
     "companyPlaceholder": "např. síť 5 prodejen elektroniky v Česku",
     "story": "Příběh",
-    "storyHint": "Co se ve firmě stane a kdy. Výsledky jako tržby nepište, vyplynou z dat.",
+    "storyHint": "Pište příčiny (zpoždění, kampaň, výpadek) a kdy nastanou. Tržby a další čísla se dopočítají samy.",
     "storyPlaceholder": "např. Od března začne jeden dodavatel zpožďovat dodávky…",
     "files": "Přiložené soubory",
     "removeFile": "Odebrat {name}",
@@ -284,7 +313,8 @@
       "deleteFinal": "Smazat natrvalo",
       "summary": "{count, plural, one {# odevzdání} few {# odevzdání} other {# odevzdání}}, ohodnoceno {reviewed}, průměrně nalezeno {avg} %",
       "exportCsv": "Výsledky (CSV)"
-    }
+    },
+    "hiring": "Hodí se i na pohovory: kandidát dostane data a zadání jako student a vyhodnotí se stejně."
   },
   "apiDocs": {
     "title": "API",
@@ -313,6 +343,7 @@
     "working": "Pracuji…",
     "placeholder": "Zeptejte se: Co kdyby…?",
     "send": "Odeslat zprávu",
-    "skip": "Zobrazit vše"
+    "skip": "Zobrazit vše",
+    "connecting": "Připojuji se"
   }
 }

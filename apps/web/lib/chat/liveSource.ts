@@ -58,7 +58,7 @@ export { editToStory, evidenceToView, storyToEdit } from "./liveMapping";
 /** Server errors in words a user can act on (the raw text stays in the server log). */
 export function humanError(message: string): string {
   if (/LLM_OFFLINE=1|LlmCacheMiss|no cache entry/i.test(message))
-    return "Na tohle je potřeba živý jazykový model: offline režim přehrává jen nahrané odpovědi. Zkuste nabídnutou otázku, nebo API spusťte bez LLM_OFFLINE.";
+    return "Na tohle je potřeba živý jazykový model: tahle ukázka má nahrané jen nabídnuté otázky. Zvolte jednu z nich, nebo si v Nastavení přidejte vlastní klíč.";
   if (/credit balance|Plans & Billing|insufficient_quota|billing/i.test(message))
     return "Jazykový model odmítl požadavek: na účtu u poskytovatele došel kredit. Po jeho doplnění klikněte Zkusit znovu.";
   if (/API key|apiKey|401|authentication/i.test(message))
@@ -487,7 +487,8 @@ export function createLiveSource(sessionId: string, opts: LiveSourceOptions = {}
     // a paced replay shows its own timing, not the seconds the recorded run took
     eventAt = pace ? Date.now() : (e.at ?? Date.now());
     const fail = (err: unknown) => {
-      say(`Data se nepodařilo načíst: ${err instanceof Error ? err.message : String(err)}`);
+      console.warn("Narrata", err);
+      say("Část dat se nepodařilo načíst. Obnovte stránku, nic se neztratí.");
     };
     switch (e.type) {
       case "status":
@@ -722,9 +723,7 @@ export function createLiveSource(sessionId: string, opts: LiveSourceOptions = {}
           // EventSource retries by itself; say it once if the very first connection fails (blank page before)
           if (!connected) {
             connected = true;
-            say(
-              `Nepodařilo se připojit k API (${transport.where}). Zkontrolujte, že běží; spojení se obnoví samo.`,
-            );
+            say("Server teď neodpovídá. Jakmile bude zase dostupný, spojení se obnoví samo.");
           }
         },
       );

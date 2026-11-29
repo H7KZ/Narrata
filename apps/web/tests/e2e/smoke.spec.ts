@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { watchErrors } from "./helpers";
 
 const PAGES = [
-  { path: "/", heading: /propojené tabulky/ },
+  { path: "/", heading: /Dostanete data/ },
   { path: "/studio", heading: "Nový příběh" },
   { path: "/galerie", heading: "Galerie" },
   { path: "/datasety", heading: "Moje datasety" },
