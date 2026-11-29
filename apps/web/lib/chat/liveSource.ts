@@ -496,7 +496,11 @@ export function createLiveSource(sessionId: string, opts: LiveSourceOptions = {}
         if (e.status === "drafting") newProgress("Agenti navrhují příběh", DRAFT_KEYS);
         if (e.status === "refining") newProgress("Přepočítávám návrh", ["04_story"]);
         if (e.status === "generating") {
-          newProgress("Generování dat · obvykle 1–4 minuty", ["05_scenario", "engine", "evidence"]);
+          newProgress(pace ? "Generování dat · v ukázce zrychleně" : "Generování dat · obvykle 1–4 minuty", [
+            "05_scenario",
+            "engine",
+            "evidence",
+          ]);
           mark("05_scenario", "running");
           storyLocked = true;
           if (storySurfaceId) emit({ type: "a2ui", message: a2ui.data(storySurfaceId, "/locked", true) });

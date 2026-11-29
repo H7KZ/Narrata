@@ -77,10 +77,6 @@
       "analysts": {
         "title": "Analysts and BI",
         "body": "Data in Excel, CSV, Parquet and DuckDB, with a ready dashboard over checked numbers."
-      },
-      "business": {
-        "title": "Companies",
-        "body": "Realistic data without sensitive records: for demos, training and testing AI agents against a known answer."
       }
     },
     "galleryTitle": "Finished stories in the gallery",
@@ -314,7 +310,8 @@
       "summary": "{count, plural, one {# submission} other {# submissions}}, {reviewed} reviewed, {avg} % found on average",
       "exportCsv": "Results (CSV)"
     },
-    "hiring": "Works for hiring too: a candidate gets the data and brief like a student and is scored the same way."
+    "hiring": "Works for hiring too: a candidate gets the data and brief like a student and is scored the same way.",
+    "createMissing": "Pick a dataset and fill in the title and brief."
   },
   "apiDocs": {
     "title": "API",

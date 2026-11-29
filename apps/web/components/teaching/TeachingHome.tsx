@@ -178,13 +178,16 @@ function CreateForm() {
           {error}
         </p>
       )}
-      <div>
+      <div className="flex flex-wrap items-center gap-3">
         <Button
           type="submit"
           disabled={busy || !sessionId || datasets.length === 0 || !title.trim() || !brief.trim()}
         >
           {busy ? t("creating") : t("create")}
         </Button>
+        {!busy && (!sessionId || !title.trim() || !brief.trim()) && (
+          <span className="text-sm text-slate">{t("createMissing")}</span>
+        )}
       </div>
     </form>
   );

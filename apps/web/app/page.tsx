@@ -17,7 +17,8 @@ import { LocaleSwitch } from "../components/shell/controls";
 import { Button } from "../components/ui/button";
 
 const STEPS = ["story", "model", "engine", "proof"] as const;
-const AUDIENCES = ["lecturers", "students", "analysts", "business"] as const;
+/** companies get their own section below */
+const AUDIENCES = ["lecturers", "students", "analysts"] as const;
 const BUSINESS = [
   { key: "demo", icon: Presentation },
   { key: "training", icon: BarChart3 },
@@ -104,7 +105,7 @@ export default async function LandingPage() {
 
         <section className="mx-auto max-w-6xl px-5 py-16 lg:px-10">
           <h2 className="text-[1.75rem] font-bold text-ink">{t("forTitle")}</h2>
-          <dl className="mt-8 grid gap-x-12 gap-y-8 md:grid-cols-2">
+          <dl className="mt-8 grid gap-x-10 gap-y-8 md:grid-cols-3">
             {AUDIENCES.map((k) => (
               <div key={k} className="border-l-[3px] border-fis pl-5">
                 <dt className="text-lg font-bold text-ink">{t(`audiences.${k}.title`)}</dt>

@@ -77,10 +77,6 @@
       "analysts": {
         "title": "Analytikům a BI",
         "body": "Data v Excelu, CSV, Parquetu i DuckDB a hotový dashboard nad ověřenými čísly."
-      },
-      "business": {
-        "title": "Firmám",
-        "body": "Realistická data bez citlivých údajů: na demo, školení i testy AI agentů se známou odpovědí."
       }
     },
     "galleryTitle": "Hotové příběhy v galerii",
@@ -314,7 +310,8 @@
       "summary": "{count, plural, one {# odevzdání} few {# odevzdání} other {# odevzdání}}, ohodnoceno {reviewed}, průměrně nalezeno {avg} %",
       "exportCsv": "Výsledky (CSV)"
     },
-    "hiring": "Hodí se i na pohovory: kandidát dostane data a zadání jako student a vyhodnotí se stejně."
+    "hiring": "Hodí se i na pohovory: kandidát dostane data a zadání jako student a vyhodnotí se stejně.",
+    "createMissing": "Vyberte dataset a vyplňte název a zadání."
   },
   "apiDocs": {
     "title": "API",

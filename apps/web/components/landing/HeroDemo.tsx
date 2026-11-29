@@ -106,8 +106,8 @@ export function HeroDemo({
       </table>
       <figcaption className="mt-3 text-sm text-ink-soft">{caption}</figcaption>
       <style>{`
-        .hero-line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: hero-draw 1.4s var(--ease-out-soft) .2s forwards; }
-        .hero-line-2 { animation-delay: .7s; }
+        .hero-line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: hero-draw 1.1s var(--ease-out-soft) .1s forwards; }
+        .hero-line-2 { animation-delay: .45s; }
         @keyframes hero-draw { to { stroke-dashoffset: 0; } }
         @media (prefers-reduced-motion: reduce) { .hero-line { animation: none; stroke-dashoffset: 0; } }
       `}</style>
