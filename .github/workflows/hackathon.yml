@@ -140,5 +140,5 @@ jobs:
           if [[ "$code" == 200 ]]; then
             echo "https://$DOMAIN is live" >>"$GITHUB_STEP_SUMMARY"
           else
-            echo "::warning::https://$DOMAIN answered ${code:-nothing}; check the Cloudflare DNS record"
+            echo "::warning::https://$DOMAIN answered ${code:-nothing} to the runner (Cloudflare may challenge GitHub runners; 5xx or nothing: check the DNS record and the container)"
           fi
