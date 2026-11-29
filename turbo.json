@@ -15,7 +15,7 @@
     },
     "build": {
       "dependsOn": ["transit"],
-      "env": ["NEXT_PUBLIC_API_URL"],
+      "env": ["NEXT_PUBLIC_API_URL", "BUILD_STANDALONE"],
       "outputs": [".next/**", "!.next/cache/**", "dist/**"]
     },
     "typecheck": {
