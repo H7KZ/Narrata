@@ -1,8 +1,10 @@
 /* Studio workspace: chat column + canvas (components/chat/layouts.tsx). Tokens: globals.css. */
 
+/* the split follows the space the workspace actually has (the nav rail takes part of the viewport) */
 .workspace {
   display: flex;
   min-height: 0;
+  container-type: inline-size;
 }
 
 /* messages */
@@ -252,7 +254,7 @@
   font-weight: 600;
 }
 
-@media (max-width: 900px) {
+@container (max-width: 860px) {
   .split-layout {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
