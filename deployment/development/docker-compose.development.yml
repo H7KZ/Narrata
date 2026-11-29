@@ -85,7 +85,7 @@ services:
       - "traefik.enable=true"
       - "traefik.docker.network=public-network"
       - "traefik.http.routers.narrata-api-${PROJECT}.priority=100"
-      - "traefik.http.routers.narrata-api-${PROJECT}.rule=Host(`${DOMAIN}`) && PathPrefix(`/api`)"
+      - "traefik.http.routers.narrata-api-${PROJECT}.rule=Host(`${DOMAIN}`) && (Path(`/api`) || PathPrefix(`/api/`))"
       - "traefik.http.routers.narrata-api-${PROJECT}.entrypoints=websecure"
       - "traefik.http.routers.narrata-api-${PROJECT}.tls=true"
       - "traefik.http.routers.narrata-api-${PROJECT}.tls.certresolver=letsencrypt"
