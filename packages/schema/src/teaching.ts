@@ -31,6 +31,8 @@ export type AssignmentCreated = z.infer<typeof AssignmentCreated>;
 
 /** A story point as revealed to students after the reveal. */
 export const RevealedPoint = z.object({
+  /** Story point id; `DetectiveScore.matched[].storyPointId` refers to it. */
+  id: z.string(),
   title: z.string(),
   description: z.string(),
   start: IsoDate,
@@ -70,8 +72,21 @@ export const SubmissionResult = z.object({
   id: z.uuid(),
   /** Null when the lecturer hides scores until the reveal. */
   score: DetectiveScore.nullable(),
+  /** Secret; shown once. Lets this student read their own submission (and the review) later. */
+  receiptToken: z.string(),
 });
 export type SubmissionResult = z.infer<typeof SubmissionResult>;
+
+/** The lecturer's own rating of a submission, next to (and independent of) the automatic score. */
+export const SubmissionReview = z.object({
+  points: z.number().int().min(0).max(1000).nullable(),
+  maxPoints: z.number().int().min(1).max(1000).nullable(),
+  /** One verdict per finding, in the order of the submission's findings; null = not judged. */
+  verdicts: z.array(z.enum(["accepted", "rejected"]).nullable()).max(10),
+  /** Shown to the student once the story is revealed. */
+  comment: z.string().trim().max(2000),
+});
+export type SubmissionReview = z.infer<typeof SubmissionReview>;
 
 export const SubmissionView = z.object({
   id: z.uuid(),
@@ -79,7 +94,23 @@ export const SubmissionView = z.object({
   createdAt: z.string(),
   findings: z.array(StudentFinding),
   score: DetectiveScore,
+  review: SubmissionReview.nullable(),
+  reviewedAt: z.string().nullable(),
 });
+export type SubmissionView = z.infer<typeof SubmissionView>;
+
+/** A student's own submission, read back with the receipt token. */
+export const OwnSubmission = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  createdAt: z.string(),
+  findings: z.array(StudentFinding),
+  /** Null while scores are hidden. */
+  score: DetectiveScore.nullable(),
+  /** Only once the story is revealed. */
+  review: SubmissionReview.nullable(),
+});
+export type OwnSubmission = z.infer<typeof OwnSubmission>;
 
 export const AssignmentManage = z.object({
   assignment: AssignmentPublic,

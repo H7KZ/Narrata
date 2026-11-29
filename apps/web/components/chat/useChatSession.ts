@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { A2uiAction } from "../../lib/a2ui/protocol";
 import { createSurfaceStore } from "../../lib/a2ui/store";
@@ -17,7 +18,8 @@ export function useChatSession(source: ChatSource) {
   const state = useStoreState(store);
   // `run` tags entries with the effect run that produced them: StrictMode starts the source twice in dev
   const [log, setLog] = useState<Log>({ run: 0, items: [] });
-  const [busy, setBusy] = useState<string | null>("Připojuji se");
+  const t = useTranslations("chat");
+  const [busy, setBusy] = useState<string | null>(() => t("connecting"));
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [focus, setFocus] = useState<string | null>(null);
   const seq = useRef(0);
@@ -73,9 +75,22 @@ export function useChatSession(source: ChatSource) {
 
   // only a live session can be cancelled (the API aborts the job and returns to the last stable state)
   const cancel = useMemo(() => (source.cancel ? () => source.cancel?.() : undefined), [source]);
+  const [skipped, setSkipped] = useState(false);
+  const skip = useMemo(
+    () =>
+      source.skip
+        ? () => {
+            source.skip?.();
+            setSkipped(true);
+          }
+        : undefined,
+    [source],
+  );
 
   return {
     cancel,
+    /** a paced replay that can still be skipped */
+    skip: skipped ? undefined : skip,
     store,
     state,
     items: log.items,

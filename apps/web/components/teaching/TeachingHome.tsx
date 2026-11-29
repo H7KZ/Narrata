@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Check, Copy, ExternalLink } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
@@ -13,11 +13,10 @@ import { useGallery } from "../gallery/GalleryGrid";
 import { StepList } from "../shell/AppShell";
 import { Button } from "../ui/button";
 import { Field, Input, Textarea } from "../ui/field";
+import { CopyButton } from "../ui/copy";
 import { Select, Switch } from "../ui/primitives";
 
 export function CopyField({ id, label, value }: { id: string; label: string; value: string }) {
-  const t = useTranslations("teaching");
-  const [copied, setCopied] = useState(false);
   return (
     <Field id={id} label={label}>
       <div className="flex gap-2">
@@ -30,20 +29,7 @@ export function CopyField({ id, label, value }: { id: string; label: string; val
             e.target.select();
           }}
         />
-        <Button
-          variant="secondary"
-          onClick={() => {
-            void navigator.clipboard.writeText(value).then(() => {
-              setCopied(true);
-              setTimeout(() => {
-                setCopied(false);
-              }, 1500);
-            });
-          }}
-        >
-          {copied ? <Check /> : <Copy />}
-          {copied ? t("copied") : t("copy")}
-        </Button>
+        <CopyButton value={value} />
       </div>
     </Field>
   );
@@ -67,6 +53,7 @@ function CreateForm() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<{ id: string; token: string } | null>(null);
+  const tc = useTranslations("common");
   const session = useQuery({
     queryKey: ["session-datasets", sessionId],
     queryFn: () => sessionDatasets(sessionId),
@@ -132,7 +119,11 @@ function CreateForm() {
         />
       </Field>
       {sessionId && (
-        <Field id="dataset" label={t("dataset")} hint={datasets.length === 0 ? t("noDatasets") : undefined}>
+        <Field
+          id="dataset"
+          label={t("dataset")}
+          hint={session.isPending ? tc("loading") : datasets.length === 0 ? t("noDatasets") : undefined}
+        >
           <Select
             id="dataset"
             value={datasetId}
@@ -187,13 +178,16 @@ function CreateForm() {
           {error}
         </p>
       )}
-      <div>
+      <div className="flex flex-wrap items-center gap-3">
         <Button
           type="submit"
           disabled={busy || !sessionId || datasets.length === 0 || !title.trim() || !brief.trim()}
         >
           {busy ? t("creating") : t("create")}
         </Button>
+        {!busy && (!sessionId || !title.trim() || !brief.trim()) && (
+          <span className="text-sm text-slate">{t("createMissing")}</span>
+        )}
       </div>
     </form>
   );
@@ -212,10 +206,15 @@ export function TeachingHome() {
         </div>
       </section>
       <aside className="flex flex-col gap-10">
-        <StepList
-          title={t("howTitle")}
-          steps={(["how1", "how2", "how3", "how4"] as const).map((k) => t(k))}
-        />
+        <div>
+          <StepList
+            title={t("howTitle")}
+            steps={(["how1", "how2", "how3", "how4"] as const).map((k) => t(k))}
+          />
+          <p className="mt-4 rounded-[var(--radius-control)] bg-surface-2 px-3 py-2 text-sm leading-relaxed text-ink-soft">
+            {t("hiring")}
+          </p>
+        </div>
         <section>
           <h2 className="text-lg font-bold text-ink">{t("mine")}</h2>
           {owned.length === 0 ? (

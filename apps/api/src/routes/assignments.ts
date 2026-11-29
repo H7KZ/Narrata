@@ -1,16 +1,17 @@
 /**
  * Výuka REST. Public: the assignment, its tables, exports and submissions. Lecturer: `/manage`, reveal,
- * delete, authorized by the `x-manage-token` header (never in a URL the server logs).
+ * delete, review, results CSV, authorized by the `x-manage-token` header (never in a URL the server logs).
+ * A student reads back their own submission with the `x-receipt-token` header from the submit response.
  */
 import { createReadStream } from "node:fs";
 import { Readable } from "node:stream";
 import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
-import { AssignmentCreate, SubmissionCreate } from "@narrata/schema/teaching";
+import { AssignmentCreate, SubmissionCreate, SubmissionReview } from "@narrata/schema/teaching";
 import { EXPORT_FORMATS } from "../ports";
 import { NotFoundError } from "../store/sessions";
-import { ClosedError, ForbiddenError, type Teaching } from "../teaching";
+import { ClosedError, ForbiddenError, InvalidError, type Teaching } from "../teaching";
 
 const json = <T extends z.ZodType>(schema: T) =>
   zValidator("json", schema, (result, c) => {
@@ -49,6 +50,31 @@ export function assignmentRoutes(t: Teaching) {
     .post("/:id/submissions", json(SubmissionCreate), async (c) =>
       c.json(await t.submit(c.req.param("id"), c.req.valid("json")), 201),
     )
+    // the student's own submission; the receipt token travels in a header, never in the URL
+    .get("/:id/submissions/:sid", async (c) =>
+      c.json(await t.own(c.req.param("id"), c.req.param("sid"), c.req.header("x-receipt-token"))),
+    )
+    .put("/:id/submissions/:sid/review", json(SubmissionReview), async (c) =>
+      c.json(
+        await t.review(
+          c.req.param("id"),
+          token((n) => c.req.header(n)),
+          c.req.param("sid"),
+          c.req.valid("json"),
+        ),
+      ),
+    )
+    .get("/:id/results.csv", async (c) => {
+      const out = await t.resultsCsv(
+        c.req.param("id"),
+        token((n) => c.req.header(n)),
+      );
+      return c.body(out.body, 200, {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": `attachment; filename="${out.filename}"`,
+        "Cache-Control": "private, no-store",
+      });
+    })
     .get("/:id/manage", async (c) =>
       c.json(
         await t.manage(
@@ -78,6 +104,7 @@ export function assignmentRoutes(t: Teaching) {
     if (err instanceof NotFoundError) return c.json({ error: err.message }, 404);
     if (err instanceof ForbiddenError) return c.json({ error: err.message }, 403);
     if (err instanceof ClosedError) return c.json({ error: err.message }, 409);
+    if (err instanceof InvalidError) return c.json({ error: err.message }, 400);
     console.error(err);
     return c.json({ error: "Internal server error" }, 500);
   });

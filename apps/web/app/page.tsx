@@ -1,4 +1,13 @@
-import { ExternalLink, GraduationCap, KeyRound } from "lucide-react";
+import {
+  BarChart3,
+  Bot,
+  ExternalLink,
+  GraduationCap,
+  KeyRound,
+  Presentation,
+  UserCheck,
+  Users,
+} from "lucide-react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Logo } from "../components/brand/Logo";
@@ -8,7 +17,15 @@ import { LocaleSwitch } from "../components/shell/controls";
 import { Button } from "../components/ui/button";
 
 const STEPS = ["story", "model", "engine", "proof"] as const;
-const AUDIENCES = ["lecturers", "students", "analysts", "business"] as const;
+/** companies get their own section below */
+const AUDIENCES = ["lecturers", "students", "analysts"] as const;
+const BUSINESS = [
+  { key: "demo", icon: Presentation },
+  { key: "training", icon: BarChart3 },
+  { key: "agents", icon: Bot },
+  { key: "onboarding", icon: Users },
+  { key: "hiring", icon: UserCheck },
+] as const;
 
 export default async function LandingPage() {
   const t = await getTranslations("landing");
@@ -88,7 +105,7 @@ export default async function LandingPage() {
 
         <section className="mx-auto max-w-6xl px-5 py-16 lg:px-10">
           <h2 className="text-[1.75rem] font-bold text-ink">{t("forTitle")}</h2>
-          <dl className="mt-8 grid gap-x-12 gap-y-8 md:grid-cols-2">
+          <dl className="mt-8 grid gap-x-10 gap-y-8 md:grid-cols-3">
             {AUDIENCES.map((k) => (
               <div key={k} className="border-l-[3px] border-fis pl-5">
                 <dt className="text-lg font-bold text-ink">{t(`audiences.${k}.title`)}</dt>
@@ -100,7 +117,36 @@ export default async function LandingPage() {
           </dl>
         </section>
 
-        <section className="mx-auto max-w-6xl px-5 pb-20 lg:px-10">
+        <section id="firmy" className="border-y border-rule bg-surface-2">
+          <div className="mx-auto max-w-6xl px-5 py-16 lg:px-10">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div className="max-w-2xl">
+                <h2 className="text-[1.75rem] font-bold text-ink">{t("biz.title")}</h2>
+                <p className="mt-2 text-[17px] leading-relaxed text-ink-soft">{t("biz.lede")}</p>
+              </div>
+              <Button asChild variant="secondary">
+                <Link href="/galerie">{t("biz.cta")}</Link>
+              </Button>
+            </div>
+            <ul className="mt-10 grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+              {BUSINESS.map(({ key, icon: Icon }) => (
+                <li key={key} className="flex gap-4">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-surface text-teal ring-1 ring-rule">
+                    <Icon className="size-5" aria-hidden />
+                  </span>
+                  <div>
+                    <h3 className="text-lg font-bold text-ink">{t(`biz.items.${key}.title`)}</h3>
+                    <p className="mt-1 text-[15px] leading-relaxed text-ink-soft">
+                      {t(`biz.items.${key}.body`)}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        <section className="mx-auto max-w-6xl px-5 py-20 lg:px-10">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="max-w-2xl">
               <h2 className="text-[1.75rem] font-bold text-ink">{t("galleryTitle")}</h2>

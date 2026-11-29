@@ -41,6 +41,15 @@ describe("messages", () => {
       total: 2,
       found: "1",
       precision: 50,
+      when: "1. 1. 2026",
+      points: 7,
+      max: 10,
+      error: "e",
+      point: "p",
+      recall: 50,
+      reviewed: 1,
+      avg: 50,
+      status: 500,
     };
     for (const k of keys(messages)) t(k as never, sample as never);
     expect(errors).toEqual([]);

@@ -101,6 +101,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="flex min-h-dvh">
+      <a
+        href="#main"
+        className="sr-only z-50 rounded-[var(--radius-control)] bg-teal px-4 py-2 text-sm font-semibold text-white focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
+      >
+        {tc("skipToContent")}
+      </a>
       <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 border-r border-rule bg-surface-2/60 lg:block">
         <NavContent />
       </aside>

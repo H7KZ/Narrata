@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { apiUrl } from "../../lib/api";
 import { cn } from "../../lib/cn";
+import { CopyButton } from "../ui/copy";
 import { Badge } from "../ui/primitives";
 
 type Schema = {
@@ -146,9 +147,12 @@ export function ApiReference() {
         <section className="flex flex-col gap-3">
           <h2 className="text-xl font-semibold text-ink">{t("quickstart")}</h2>
           <p className="max-w-[70ch] text-sm leading-relaxed text-ink-soft">{t("quickstartBody")}</p>
-          <pre className="overflow-x-auto rounded-[var(--radius-panel)] bg-ink p-4 font-mono text-xs leading-relaxed text-paper">
-            {CURL}
-          </pre>
+          <div className="relative">
+            <pre className="overflow-x-auto rounded-[var(--radius-panel)] bg-ink p-4 pr-28 font-mono text-xs leading-relaxed text-paper">
+              {CURL}
+            </pre>
+            <CopyButton value={CURL} size="sm" className="absolute right-2 top-2" />
+          </div>
           <p className="text-sm text-ink-soft">{t("events")}</p>
         </section>
         {q.data &&
@@ -160,7 +164,7 @@ export function ApiReference() {
             );
             if (!ops.length) return null;
             return (
-              <section key={tag.name} id={tag.name} className="mt-12">
+              <section key={tag.name} id={tag.name} className="mt-12 scroll-mt-6">
                 <h2 className="text-xl font-semibold text-ink">{tag.name}</h2>
                 <p className="mt-1 text-sm text-slate">{tag.description}</p>
                 <div className="mt-4">

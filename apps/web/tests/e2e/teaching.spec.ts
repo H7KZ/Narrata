@@ -29,17 +29,30 @@ test("lecturer creates an assignment from the gallery; a student submits; the le
   await student.getByLabel("Od kdy").fill("2025-03-01");
   await student.getByLabel("Koho se to týká").fill("SUP-002");
   await student.getByRole("button", { name: "Odevzdat" }).click();
-  await expect(student.getByText("Odevzdáno.")).toBeVisible();
+  await expect(student.getByText("Odevzdáno.").first()).toBeVisible();
   await shot(student, "student-submitted");
+  // the submission survives a reload (receipt in this browser)
+  await student.reload();
+  await expect(student.getByRole("heading", { name: "Vaše odevzdání" })).toBeVisible();
+  await expect(student.getByText("Dodavatel zpožďuje dodávky")).toBeVisible();
 
   await page.goto(manageUrl);
-  await expect(page.getByText("Jana")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Skutečný příběh" })).toBeVisible();
+  await page.getByRole("button", { name: /Jana/ }).click();
+  await page.getByRole("radio", { name: "Uznat" }).first().click();
+  await page.getByLabel("Body").fill("7");
+  await page.getByLabel("Komentář pro studenta").fill("Dobrá práce, chybí datum konce.");
+  await page.getByRole("button", { name: "Uložit hodnocení" }).click();
+  await expect(page.getByText("7/10 b.")).toBeVisible();
   await shot(page, "manage");
   await page.getByRole("button", { name: "Odhalit příběh studentům" }).click();
-  await expect(page.getByText("Příběh je odhalený")).toBeVisible();
+  await expect(page.getByText("Příběh je odhalený").first()).toBeVisible();
+
   await student.reload();
   await expect(student.getByRole("heading", { name: "Příběh za daty" })).toBeVisible();
+  await expect(student.getByText("7 / 10 bodů")).toBeVisible();
+  await expect(student.getByText("Dobrá práce, chybí datum konce.")).toBeVisible();
+  await shot(student, "student-reviewed");
   expect(errors).toEqual([]);
 });
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useEffect, useId, useState } from "react";
 import type { ActionEvent } from "../../lib/a2ui/protocol";
 import { useAction, useBinding, useResolve } from "./context";
 import { Node, str, type NodeProps } from "./tree";
@@ -9,12 +9,24 @@ export function Button({ node }: NodeProps) {
   const resolve = useResolve();
   const fire = useAction();
   const variant = (node.variant as string | undefined) ?? "secondary";
+  // a double click must not start the same job twice: the button rests for a moment after a click
+  const [resting, setResting] = useState(false);
+  useEffect(() => {
+    if (!resting) return;
+    const t = setTimeout(() => {
+      setResting(false);
+    }, 1200);
+    return () => {
+      clearTimeout(t);
+    };
+  }, [resting]);
   return (
     <button
       type="button"
       className={`a2-button ${variant}`}
-      disabled={resolve(node.disabled) === true}
+      disabled={resolve(node.disabled) === true || resting}
       onClick={() => {
+        setResting(true);
         fire(node.id, node.action as ActionEvent | undefined);
       }}
     >

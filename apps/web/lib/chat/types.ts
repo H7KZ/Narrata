@@ -22,6 +22,8 @@ export type ChatSource = {
   send: (input: UserInput) => void;
   /** Aborts the running job (live sessions only); the thinking indicator shows "Zrušit" when set. */
   cancel?: () => void;
+  /** A paced gallery replay: show the rest of the recording at once. */
+  skip?: () => void;
   /** true = scripted mock data; the UI shows a "Demo data" badge (principle 8). */
   demo: boolean;
 };

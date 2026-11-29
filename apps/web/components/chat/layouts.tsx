@@ -75,7 +75,7 @@ function ThreadItems({ s }: { s: ChatSession }) {
           </div>
         );
       })}
-      {s.busy && <Thinking step={s.busy} onCancel={s.cancel} />}
+      {s.busy && <Thinking step={s.busy} onCancel={s.cancel} onSkip={s.skip} />}
       {!s.busy && s.suggestions.length > 0 && (
         <div className="suggest" aria-label={t("suggestions")}>
           <span>{t("tryAsking")}</span>

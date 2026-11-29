@@ -7,6 +7,7 @@ import * as SwitchP from "@radix-ui/react-switch";
 import * as TabsP from "@radix-ui/react-tabs";
 import * as TooltipP from "@radix-ui/react-tooltip";
 import { Check, ChevronDown, X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "../../lib/cn";
 
@@ -144,6 +145,7 @@ export function DialogContent({
   children: ReactNode;
   className?: string;
 }) {
+  const tc = useTranslations("common");
   return (
     <DialogP.Portal>
       <DialogP.Overlay className="fixed inset-0 z-50 bg-ink/40 backdrop-blur-[2px]" />
@@ -160,7 +162,7 @@ export function DialogContent({
         <div className="mt-4">{children}</div>
         <DialogP.Close
           className="absolute right-3 top-3 rounded-[var(--radius-control)] p-1.5 text-slate hover:bg-surface-2 hover:text-ink"
-          aria-label="Zavřít"
+          aria-label={tc("close")}
         >
           <X className="size-4" />
         </DialogP.Close>

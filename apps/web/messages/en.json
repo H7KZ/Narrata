@@ -25,18 +25,24 @@
     "cancel": "Cancel",
     "save": "Save",
     "datasets": "{count, plural, one {# dataset} other {# datasets}}",
-    "close": "Close"
+    "close": "Close",
+    "skipToContent": "Skip to content",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyFailed": "Couldn't copy. Select the text and press Ctrl+C.",
+    "serverDown": "The server is not responding. Try again in a moment.",
+    "sendFailed": "Sending failed (code {status}). Try again."
   },
   "llm": {
-    "none": "No key: recorded examples only",
+    "none": "Demo mode: add a key for your own story",
     "using": "{provider} · {model}",
     "setUp": "Add a key"
   },
   "landing": {
-    "headline": "Linked tables from a business story. And proof that the story really happened in them.",
-    "lede": "Write what happens in a company. Narrata builds a causal model, generates relational data deterministically and checks with independent tests that the story is in it.",
+    "headline": "Write what happened in a company. Get data in which it really did.",
+    "lede": "Describe a company and what changes in it. Narrata works out how that shows in orders, stock and revenue, and checks that you can really find it in the data.",
     "ctaStart": "Write a story",
-    "ctaGallery": "Browse the gallery",
+    "ctaGallery": "Try it without a key",
     "heroStory": "From March, one supplier starts delivering late.",
     "heroCaption": "Nobody set the revenue. It fell because the stock ran out.",
     "howTitle": "How it works",
@@ -46,16 +52,16 @@
         "body": "A company and what happens in it, in plain words."
       },
       "model": {
-        "title": "Causal model",
-        "body": "Agents design entities, processes and parameter curves. Outcomes like revenue are never set; they have to emerge."
+        "title": "What drives what",
+        "body": "Agents design the tables, the processes and how they change over time. Results like revenue are never set; they have to follow."
       },
       "engine": {
-        "title": "Deterministic engine",
-        "body": "The same scenario and seed give the same data. Every record carries foreign keys to its source."
+        "title": "Data generation",
+        "body": "The same input always gives the same data, and every record knows where it came from."
       },
       "proof": {
         "title": "Proof",
-        "body": "SQL hypotheses on an isolated copy of the data, and a blind detective that looks for the story without hints."
+        "body": "Tests check that the story shows in the data, and an independent agent tries to find it blind."
       }
     },
     "forTitle": "Who it is for",
@@ -70,11 +76,7 @@
       },
       "analysts": {
         "title": "Analysts and BI",
-        "body": "A star schema, export to Parquet, CSV, Excel and SQL. A dashboard with charts over verified SQL."
-      },
-      "business": {
-        "title": "Companies",
-        "body": "Synthetic data without sensitive records for demos, training and testing AI agents against ground truth."
+        "body": "Data in Excel, CSV, Parquet and DuckDB, with a ready dashboard over checked numbers."
       }
     },
     "galleryTitle": "Finished stories in the gallery",
@@ -86,7 +88,34 @@
     "galleryAll": "Whole gallery",
     "source": "Source code",
     "heroLate": "late deliveries",
-    "heroRevenue": "revenue"
+    "heroRevenue": "revenue",
+    "biz": {
+      "title": "Narrata for companies",
+      "lede": "Data in which something happens, and you know exactly what. No customer data, no account, your own key.",
+      "cta": "Try it on an example",
+      "items": {
+        "demo": {
+          "title": "Sales and product demos",
+          "body": "A dashboard where something actually happens. Not random numbers but a story the customer recognises."
+        },
+        "training": {
+          "title": "BI and dashboard training",
+          "body": "Power BI, Tableau or SQL on data where a right answer exists."
+        },
+        "agents": {
+          "title": "Testing pipelines and AI agents",
+          "body": "You know what your agent should find in the data, and you measure how much it really found."
+        },
+        "onboarding": {
+          "title": "Onboarding analysts",
+          "body": "A first week on data that looks like yours but gives nothing away."
+        },
+        "hiring": {
+          "title": "Hiring tests",
+          "body": "A task in Teaching: every candidate submits findings and is scored the same way."
+        }
+      }
+    }
   },
   "settings": {
     "title": "Settings",
@@ -128,7 +157,9 @@
     "emptyCta": "Write your first story",
     "remove": "Remove from list",
     "emptyBody": "Write a company story and Narrata generates the data from it. Or look at the finished examples in the gallery first.",
-    "emptyGallery": "Browse the gallery"
+    "emptyGallery": "Browse the gallery",
+    "removed": "“{name}” removed from the list",
+    "undo": "Undo"
   },
   "studio": {
     "title": "Generator",
@@ -138,7 +169,7 @@
     "companyHint": "Industry, size, what it sells or does.",
     "companyPlaceholder": "e.g. a chain of 5 electronics stores in Czechia",
     "story": "Story",
-    "storyHint": "What happens in the company and when. Do not write outcomes like revenue; they emerge from the data.",
+    "storyHint": "Write causes (a delay, a campaign, an outage) and when they happen. Revenue and other numbers follow on their own.",
     "storyPlaceholder": "e.g. From March, one supplier starts delivering late…",
     "files": "Attached files",
     "removeFile": "Remove {name}",
@@ -160,7 +191,12 @@
     "missing": "This session does not exist or has expired.",
     "missingCta": "Write a new story",
     "readOnly": "Gallery · read-only",
-    "loading": "Connecting to the session…"
+    "loading": "Connecting to the session…",
+    "replay": "Replay",
+    "exampleReplaced": "An example replaced your text",
+    "undo": "Undo",
+    "loadFailed": "The story could not be loaded. The server is not responding.",
+    "retry": "Try again"
   },
   "teaching": {
     "title": "Teaching",
@@ -187,8 +223,6 @@
     "studentLink": "Link for students",
     "manageLink": "Manage link (secret)",
     "manageWarning": "The manage link shows the story and submissions. Do not share it. It is also saved in this browser.",
-    "copy": "Copy",
-    "copied": "Copied",
     "openManage": "Open management",
     "mine": "My assignments",
     "mineEmpty": "You have not created an assignment yet.",
@@ -207,16 +241,33 @@
       "claimPlaceholder": "E.g. from March a supplier delivers late",
       "when": "Since when",
       "affected": "What it affected",
-      "affectedHint": "Entity ids or categories separated by commas, e.g. SUP-002",
+      "affectedHint": "A supplier, store or category: the code from the table is enough, e.g. SUP-002. Separate several with commas.",
       "addFinding": "Add a finding",
       "removeFinding": "Remove",
       "submit": "Submit",
       "submitting": "Submitting…",
       "thanks": "Submitted.",
-      "score": "Found {found} of the story points, precision {precision} %.",
+      "score": "You found {found} % of the story's events and {precision} % of your findings match.",
       "scoreHidden": "You will see your score once the lecturer reveals the story.",
       "revealedTitle": "The story behind the data",
-      "notFound": "This assignment does not exist or was deleted."
+      "notFound": "This assignment does not exist or was deleted.",
+      "receiptLost": "Your submission could not be loaded. Your lecturer still has it.",
+      "submittedAs": "As {name}, {when}.",
+      "reviewTitle": "Your lecturer's review",
+      "points": "{points} / {max} points",
+      "yourFindings": "Your findings",
+      "yourSubmission": "Your submission",
+      "accepted": "Accepted",
+      "rejected": "Not accepted",
+      "resubmit": "Edit and submit again",
+      "resubmitHint": "Your lecturer sees both versions; the latest one counts.",
+      "missing": "Fill in your name and, for every finding, what happened and since when.",
+      "draftRestored": "We restored your work in progress from {when}.",
+      "draftDiscard": "Start over",
+      "draftSaved": "Work in progress saved in this browser",
+      "downloadFailed": "The download failed. {error}",
+      "preparing": "Preparing…",
+      "closed": "The story is revealed; submissions are closed."
     },
     "manage": {
       "title": "Manage assignment",
@@ -224,19 +275,43 @@
       "story": "The real story",
       "submissions": "Submissions",
       "noSubmissions": "No submissions yet.",
-      "name": "Student",
-      "when": "Submitted",
-      "recall": "Found",
-      "precision": "Precision",
       "reveal": "Reveal the story to students",
       "hide": "Hide the story",
       "revealed": "The story is revealed",
       "hidden": "The story is hidden",
       "delete": "Delete assignment",
-      "deleteConfirm": "Delete the assignment and all submissions? This cannot be undone.",
+      "deleteConfirm": "The assignment, all submissions and reviews are deleted. This cannot be undone.",
       "deleted": "Assignment deleted",
-      "average": "Found on average"
-    }
+      "reviewSaved": "Review for {name} saved",
+      "reviewFailed": "The review could not be saved.",
+      "autoHit": "Automatic: hit – {point}",
+      "autoMiss": "Automatic: no story point matched",
+      "verdictFor": "Verdict for finding {n}",
+      "accept": "Accept",
+      "reject": "Reject",
+      "points": "Points",
+      "maxPoints": "Maximum points",
+      "comment": "Comment for the student",
+      "commentPlaceholder": "What went well, what is missing…",
+      "commentHint": "The student sees the review once the story is revealed.",
+      "saving": "Saving…",
+      "saveReview": "Save review",
+      "findingsCount": "{count, plural, one {# finding} other {# findings}}",
+      "auto": "auto: found {recall} %, precision {precision} %",
+      "pointsShort": "{points}/{max} pts",
+      "reviewed": "Reviewed",
+      "notReviewed": "To review",
+      "loadFailed": "The assignment could not be loaded. Try again.",
+      "hiddenToast": "The story is hidden again",
+      "revealedToast": "The story is revealed to students",
+      "actionFailed": "That did not work. Try again.",
+      "deleteTitle": "Delete the assignment?",
+      "deleteFinal": "Delete permanently",
+      "summary": "{count, plural, one {# submission} other {# submissions}}, {reviewed} reviewed, {avg} % found on average",
+      "exportCsv": "Results (CSV)"
+    },
+    "hiring": "Works for hiring too: a candidate gets the data and brief like a student and is scored the same way.",
+    "createMissing": "Pick a dataset and fill in the title and brief."
   },
   "apiDocs": {
     "title": "API",
@@ -264,6 +339,8 @@
     "message": "Message",
     "working": "Working…",
     "placeholder": "Ask: What if…?",
-    "send": "Send message"
+    "send": "Send message",
+    "skip": "Show everything",
+    "connecting": "Connecting"
   }
 }

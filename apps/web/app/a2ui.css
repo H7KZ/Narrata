@@ -1103,3 +1103,63 @@
   text-underline-offset: 2px;
   cursor: pointer;
 }
+
+/* ---------- interaction states (hover, pressed, keyboard focus) ---------- */
+
+/* text inputs drop the outline for a ring that follows their rounded corners */
+.a2-field input:focus-visible,
+.a2-field textarea:focus-visible,
+.a2-curve-edit input:focus-visible,
+.a2-period input:focus-visible,
+.a2-period select:focus-visible {
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px var(--teal-wash);
+}
+.a2-choices button,
+.a2-period-gran button,
+.a2-period-presets button,
+.a2-confirm button,
+.a2-curve-outside button,
+.a2-curve-tools button,
+.a2-more,
+.a2-table th button {
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+.a2-choices button:hover:not([aria-pressed="true"]),
+.a2-period-gran button:hover:not([aria-checked="true"]),
+.a2-period-presets button:hover:not([aria-pressed="true"]),
+.a2-confirm button:not(.confirm-delete):hover {
+  border-color: var(--teal);
+  color: var(--teal-strong);
+}
+.a2-confirm .confirm-delete:hover {
+  background: #96291a;
+}
+.a2-curve-outside button:hover {
+  background: var(--saffron-wash);
+}
+.a2-more:hover {
+  background: var(--teal-wash);
+}
+.a2-table th button:hover {
+  color: var(--ink);
+  background: var(--rule);
+}
+.a2-button:active:not(:disabled),
+.a2-choices button:active,
+.a2-period-gran button:active,
+.a2-period-presets button:active,
+.a2-confirm button:active,
+.a2-curve-tools button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.a2-curve .handle-hit {
+  fill: transparent;
+  cursor: grab;
+}
+.a2-curve .handle-hit:active {
+  cursor: grabbing;
+}

@@ -49,6 +49,7 @@ import {
   type StoryConfig,
   type StoryPointEdit,
 } from "./surfaces";
+import type { Pacer } from "./replay";
 import { httpTransport, type Transport } from "./transport";
 import type { ChatSource, Emit, UserInput } from "./types";
 
@@ -57,7 +58,7 @@ export { editToStory, evidenceToView, storyToEdit } from "./liveMapping";
 /** Server errors in words a user can act on (the raw text stays in the server log). */
 export function humanError(message: string): string {
   if (/LLM_OFFLINE=1|LlmCacheMiss|no cache entry/i.test(message))
-    return "Na tohle je potřeba živý jazykový model: offline režim přehrává jen nahrané odpovědi. Zkuste nabídnutou otázku, nebo API spusťte bez LLM_OFFLINE.";
+    return "Na tohle je potřeba živý jazykový model: tahle ukázka má nahrané jen nabídnuté otázky. Zvolte jednu z nich, nebo si v Nastavení přidejte vlastní klíč.";
   if (/credit balance|Plans & Billing|insufficient_quota|billing/i.test(message))
     return "Jazykový model odmítl požadavek: na účtu u poskytovatele došel kredit. Po jeho doplnění klikněte Zkusit znovu.";
   if (/API key|apiKey|401|authentication/i.test(message))
@@ -96,10 +97,12 @@ const PREVIEW_ROWS = 8;
 const A5_ATTEMPTS = 5;
 
 export interface LiveSourceOptions {
-  /** default: the API over HTTP + SSE; the demo replays a recorded session (demoTransport.ts) */
+  /** default: the API over HTTP + SSE */
   transport?: Transport;
-  /** demo replay: a fixed story (no edits), demo badges, only the recorded downloads */
+  /** read-only gallery session: a fixed story (no edits), no jobs, only the recorded downloads */
   demo?: boolean;
+  /** gallery replay: spaces the recorded history out so it plays like a live run (lib/chat/replay.ts) */
+  pace?: Pacer;
   /** what-if questions offered after each dataset */
   suggestions?: readonly string[];
   /** downloadable export formats per dataset id (demo); live offers every format */
@@ -109,6 +112,7 @@ export interface LiveSourceOptions {
 export function createLiveSource(sessionId: string, opts: LiveSourceOptions = {}): ChatSource {
   const transport = opts.transport ?? httpTransport;
   const demo = opts.demo ?? false;
+  const pace = opts.pace;
   const suggestions = [...(opts.suggestions ?? LIVE_SUGGESTIONS)];
   const getJson = <T>(path: string) => transport.getJson<T>(path);
   let emit: Emit = () => undefined;
@@ -480,9 +484,11 @@ export function createLiveSource(sessionId: string, opts: LiveSourceOptions = {}
    * timer scrolled out of view, the error sat on top of the timeline).
    */
   async function onEvent(e: SessionEvent) {
-    eventAt = e.at ?? Date.now();
+    // a paced replay shows its own timing, not the seconds the recorded run took
+    eventAt = pace ? Date.now() : (e.at ?? Date.now());
     const fail = (err: unknown) => {
-      say(`Data se nepodařilo načíst: ${err instanceof Error ? err.message : String(err)}`);
+      console.warn("Narrata", err);
+      say("Část dat se nepodařilo načíst. Obnovte stránku, nic se neztratí.");
     };
     switch (e.type) {
       case "status":
@@ -490,7 +496,11 @@ export function createLiveSource(sessionId: string, opts: LiveSourceOptions = {}
         if (e.status === "drafting") newProgress("Agenti navrhují příběh", DRAFT_KEYS);
         if (e.status === "refining") newProgress("Přepočítávám návrh", ["04_story"]);
         if (e.status === "generating") {
-          newProgress("Generování dat · obvykle 1–4 minuty", ["05_scenario", "engine", "evidence"]);
+          newProgress(pace ? "Generování dat · v ukázce zrychleně" : "Generování dat · obvykle 1–4 minuty", [
+            "05_scenario",
+            "engine",
+            "evidence",
+          ]);
           mark("05_scenario", "running");
           storyLocked = true;
           if (storySurfaceId) emit({ type: "a2ui", message: a2ui.data(storySurfaceId, "/locked", true) });
@@ -562,7 +572,9 @@ export function createLiveSource(sessionId: string, opts: LiveSourceOptions = {}
         break;
       case "detective.done":
         mark("detective", "done");
-        await showDetective(e.datasetId).catch(fail);
+        // a gallery case keeps the detective's answer back until asked ("Ukázat detektiva"): opening
+        // a case on the solution would spoil it
+        if (!demo) await showDetective(e.datasetId).catch(fail);
         break;
       case "error":
         emit({ type: "busy", step: null });
@@ -687,6 +699,11 @@ export function createLiveSource(sessionId: string, opts: LiveSourceOptions = {}
         void command({ type: "cancel" });
       },
     }),
+    ...(pace && {
+      skip() {
+        pace.skip();
+      },
+    }),
     start(next) {
       const run = ++generation;
       reset();
@@ -700,16 +717,17 @@ export function createLiveSource(sessionId: string, opts: LiveSourceOptions = {}
         (data) => {
           connected = true;
           const e = JSON.parse(data) as SessionEvent;
-          queue = queue.then(() => onEvent(e)).catch(() => undefined);
+          queue = queue
+            .then(() => pace?.before(e))
+            .then(() => (run === generation ? onEvent(e) : undefined))
+            .catch(() => undefined);
         },
         () => {
           emit({ type: "busy", step: null });
           // EventSource retries by itself; say it once if the very first connection fails (blank page before)
           if (!connected) {
             connected = true;
-            say(
-              `Nepodařilo se připojit k API (${transport.where}). Zkontrolujte, že běží; spojení se obnoví samo.`,
-            );
+            say("Server teď neodpovídá. Jakmile bude zase dostupný, spojení se obnoví samo.");
           }
         },
       );
@@ -736,7 +754,11 @@ export function createLiveSource(sessionId: string, opts: LiveSourceOptions = {}
       else if (action.name === "detect")
         void command({ type: "detect", datasetId: String(action.context.datasetId) });
       if (action.name === "download" && typeof action.context.path === "string")
-        transport.download(`${base}${action.context.path}`);
+        transport.download(`${base}${action.context.path}`).catch((err: unknown) => {
+          say(
+            `Stažení se nepovedlo: ${err instanceof Error ? err.message : "server neodpověděl"}. Zkuste to znovu.`,
+          );
+        });
       if (action.name === "resume") {
         const id = action.context.surfaceId;
         if (typeof id === "string") emit({ type: "a2ui", message: a2ui.data(id, "/locked", true) });

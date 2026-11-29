@@ -86,4 +86,13 @@ describe("StoryForm", () => {
     expect(company()).not.toHaveValue("");
     expect(story()).not.toHaveValue("");
   });
+
+  it("words a server that cannot be reached instead of showing a raw error", async () => {
+    const down: Send = () => Promise.resolve({ ok: false, message: "", reason: "serverDown" });
+    renderCs(<StoryForm send={down} />);
+    type(company(), "Firma");
+    type(story(), "Od března zpoždění.");
+    submit();
+    expect(await screen.findByText("Server teď neodpovídá. Zkuste to za chvíli.")).toBeInTheDocument();
+  });
 });

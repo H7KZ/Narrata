@@ -52,7 +52,15 @@ export async function getHealth(): Promise<Health> {
 }
 
 export type CreateResult =
-  { ok: true; sessionId: string } | { ok: false; message: string; field?: keyof SessionInput };
+  | { ok: true; sessionId: string }
+  | {
+      ok: false;
+      message: string;
+      field?: keyof SessionInput;
+      /** a transport failure the form words itself (common.serverDown / common.sendFailed) */
+      reason?: "serverDown" | "sendFailed";
+      status?: number;
+    };
 
 /** POST /sessions (docs/api-orchestrator.md). Failures come back as a Czech message for the form. */
 export async function createSession(input: SessionInput): Promise<CreateResult> {
@@ -64,7 +72,7 @@ export async function createSession(input: SessionInput): Promise<CreateResult> 
       body: JSON.stringify(input),
     });
   } catch {
-    return { ok: false, message: "API je nedostupné. Zkontrolujte, že běží, a zkuste to znovu." };
+    return { ok: false, message: "", reason: "serverDown" };
   }
   const body = (await res.json().catch(() => null)) as {
     sessionId?: unknown;
@@ -74,7 +82,7 @@ export async function createSession(input: SessionInput): Promise<CreateResult> 
     return { ok: true, sessionId: body.sessionId };
   }
   const error = body?.errors?.[0];
-  if (!error) return { ok: false, message: `Odeslání se nezdařilo (HTTP ${res.status}).` };
+  if (!error) return { ok: false, message: "", reason: "sendFailed", status: res.status };
   const field = error.path === "company" || error.path === "story" ? error.path : undefined;
   return { ok: false, message: error.message, ...(field && { field }) };
 }

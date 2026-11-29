@@ -25,37 +25,43 @@
     "cancel": "Zrušit",
     "save": "Uložit",
     "datasets": "{count, plural, one {# dataset} few {# datasety} other {# datasetů}}",
-    "close": "Zavřít"
+    "close": "Zavřít",
+    "skipToContent": "Přeskočit na obsah",
+    "copy": "Kopírovat",
+    "copied": "Zkopírováno",
+    "copyFailed": "Kopírování se nepovedlo. Označte text a stiskněte Ctrl+C.",
+    "serverDown": "Server teď neodpovídá. Zkuste to za chvíli.",
+    "sendFailed": "Odeslání se nepovedlo (kód {status}). Zkuste to znovu."
   },
   "llm": {
-    "none": "Bez klíče: jen nahrané ukázky",
+    "none": "Režim ukázek: pro vlastní příběh přidejte klíč",
     "using": "{provider} · {model}",
     "setUp": "Přidat klíč"
   },
   "landing": {
-    "headline": "Z příběhu firmy propojené tabulky. A důkaz, že se v nich ten příběh opravdu stal.",
-    "lede": "Napíšete, co se ve firmě děje. Narrata z toho sestaví kauzální model, deterministicky vygeneruje relační data a nezávislými kontrolami ověří, že v nich příběh je.",
+    "headline": "Napište, co se ve firmě stalo. Dostanete data, ve kterých to opravdu je.",
+    "lede": "Popíšete firmu a co se v ní změní. Narrata dopočítá, jak se to projeví v objednávkách, skladu i tržbách, a ověří, že to v datech opravdu najdete.",
     "ctaStart": "Napsat příběh",
-    "ctaGallery": "Prohlédnout galerii",
+    "ctaGallery": "Ukázka bez klíče",
     "heroStory": "Od března začne jeden dodavatel zpožďovat dodávky.",
     "heroCaption": "Tržby nikdo nenastavoval. Klesly, protože chyběl sklad.",
     "howTitle": "Jak to funguje",
     "steps": {
       "story": {
         "title": "Příběh",
-        "body": "Firma a co se v ní stane, běžnou češtinou."
+        "body": "Firma a co se v ní stane, obyčejnou češtinou."
       },
       "model": {
-        "title": "Kauzální model",
-        "body": "Agenti navrhnou entity, procesy a křivky parametrů. Výsledky jako tržby se nenastavují, musí vyplynout."
+        "title": "Co ovlivňuje co",
+        "body": "Agenti navrhnou tabulky, procesy a jak se v čase mění. Výsledky jako tržby se nenastavují, musí vyplynout."
       },
       "engine": {
-        "title": "Deterministický engine",
-        "body": "Stejný scénář a seed dají stejná data. Každý záznam nese cizí klíče ke svému zdroji."
+        "title": "Generování dat",
+        "body": "Stejné zadání dá vždy stejná data a každý záznam ví, odkud pochází."
       },
       "proof": {
-        "title": "Důkaz",
-        "body": "SQL hypotézy na izolované kopii dat a slepý detektiv, který příběh hledá bez nápovědy."
+        "title": "Kontrola",
+        "body": "Testy ověří, že se příběh v datech projevil, a nezávislý agent ho zkusí najít naslepo."
       }
     },
     "forTitle": "Komu se hodí",
@@ -70,11 +76,7 @@
       },
       "analysts": {
         "title": "Analytikům a BI",
-        "body": "Hvězdicové schéma, export do Parquetu, CSV, Excelu i SQL. Dashboard s grafy nad ověřeným SQL."
-      },
-      "business": {
-        "title": "Firmám",
-        "body": "Syntetická data bez citlivých údajů pro demo, školení a testování AI agentů s ground truth."
+        "body": "Data v Excelu, CSV, Parquetu i DuckDB a hotový dashboard nad ověřenými čísly."
       }
     },
     "galleryTitle": "Hotové příběhy v galerii",
@@ -86,7 +88,34 @@
     "galleryAll": "Celá galerie",
     "source": "Zdrojový kód",
     "heroLate": "zpožděné dodávky",
-    "heroRevenue": "tržby"
+    "heroRevenue": "tržby",
+    "biz": {
+      "title": "Narrata pro firmy",
+      "lede": "Data, ve kterých se něco děje, a víte přesně co. Bez dat zákazníků, bez účtu, s vlastním klíčem.",
+      "cta": "Vyzkoušet na ukázce",
+      "items": {
+        "demo": {
+          "title": "Demo pro obchod a produkt",
+          "body": "Dashboard, ve kterém se něco stane. Ne náhodná čísla, ale příběh, který zákazník pozná."
+        },
+        "training": {
+          "title": "Školení BI a dashboardů",
+          "body": "Power BI, Tableau nebo SQL nad daty, kde existuje správná odpověď."
+        },
+        "agents": {
+          "title": "Testy pipeline a AI agentů",
+          "body": "Víte, co má váš agent v datech najít, a změříte, kolik toho opravdu našel."
+        },
+        "onboarding": {
+          "title": "Zaučení analytiků",
+          "body": "První týden na datech, která vypadají jako vaše, ale nic neprozradí."
+        },
+        "hiring": {
+          "title": "Pohovory a testové úlohy",
+          "body": "Úloha ve Výuce: každý kandidát odevzdá zjištění a vyhodnotí se stejně."
+        }
+      }
+    }
   },
   "settings": {
     "title": "Nastavení",
@@ -128,7 +157,9 @@
     "emptyCta": "Napsat první příběh",
     "remove": "Odebrat ze seznamu",
     "emptyBody": "Napište příběh firmy a Narrata z něj vygeneruje data. Nebo si nejdřív prohlédněte hotové příklady v galerii.",
-    "emptyGallery": "Prohlédnout galerii"
+    "emptyGallery": "Prohlédnout galerii",
+    "removed": "„{name}“ odebrán ze seznamu",
+    "undo": "Vrátit"
   },
   "studio": {
     "title": "Generátor",
@@ -138,7 +169,7 @@
     "companyHint": "Obor, velikost, co prodává nebo dělá.",
     "companyPlaceholder": "např. síť 5 prodejen elektroniky v Česku",
     "story": "Příběh",
-    "storyHint": "Co se ve firmě stane a kdy. Výsledky jako tržby nepište, vyplynou z dat.",
+    "storyHint": "Pište příčiny (zpoždění, kampaň, výpadek) a kdy nastanou. Tržby a další čísla se dopočítají samy.",
     "storyPlaceholder": "např. Od března začne jeden dodavatel zpožďovat dodávky…",
     "files": "Přiložené soubory",
     "removeFile": "Odebrat {name}",
@@ -160,7 +191,12 @@
     "missing": "Tohle sezení neexistuje nebo už vypršelo.",
     "missingCta": "Napsat nový příběh",
     "readOnly": "Galerie · jen pro čtení",
-    "loading": "Připojuji se k sezení…"
+    "loading": "Připojuji se k sezení…",
+    "replay": "Přehrát znovu",
+    "exampleReplaced": "Vložen příklad místo vašeho textu",
+    "undo": "Vrátit",
+    "loadFailed": "Příběh se nepodařilo načíst. Server teď neodpovídá.",
+    "retry": "Zkusit znovu"
   },
   "teaching": {
     "title": "Výuka",
@@ -187,8 +223,6 @@
     "studentLink": "Odkaz pro studenty",
     "manageLink": "Odkaz pro správu (tajný)",
     "manageWarning": "Odkaz pro správu ukazuje příběh a odevzdání. Nesdílejte ho. Uložili jsme ho i do tohoto prohlížeče.",
-    "copy": "Kopírovat",
-    "copied": "Zkopírováno",
     "openManage": "Otevřít správu",
     "mine": "Moje zadání",
     "mineEmpty": "Zatím jste nevytvořili žádné zadání.",
@@ -207,16 +241,33 @@
       "claimPlaceholder": "Např. od března dodavatel zpožďuje dodávky",
       "when": "Od kdy",
       "affected": "Koho se to týká",
-      "affectedHint": "Id entit nebo kategorie oddělené čárkou, např. SUP-002",
+      "affectedHint": "Dodavatel, prodejna nebo kategorie: stačí kód z tabulky, např. SUP-002. Víc oddělte čárkou.",
       "addFinding": "Přidat zjištění",
       "removeFinding": "Odebrat",
       "submit": "Odevzdat",
       "submitting": "Odevzdávám…",
       "thanks": "Odevzdáno.",
-      "score": "Nalezeno {found} z bodů příběhu, přesnost {precision} %.",
+      "score": "Našli jste {found} % událostí příběhu a {precision} % vašich zjištění sedí.",
       "scoreHidden": "Hodnocení uvidíte, až vyučující odhalí příběh.",
       "revealedTitle": "Příběh za daty",
-      "notFound": "Zadání neexistuje nebo bylo smazáno."
+      "notFound": "Zadání neexistuje nebo bylo smazáno.",
+      "receiptLost": "Vaše odevzdání se nepodařilo načíst. Vyučující ho má i tak uložené.",
+      "submittedAs": "Jako {name}, {when}.",
+      "reviewTitle": "Hodnocení vyučujícího",
+      "points": "{points} / {max} bodů",
+      "yourFindings": "Vaše zjištění",
+      "yourSubmission": "Vaše odevzdání",
+      "accepted": "Uznáno",
+      "rejected": "Neuznáno",
+      "resubmit": "Upravit a odevzdat znovu",
+      "resubmitHint": "Vyučující uvidí obě verze, hodnotí se ta poslední.",
+      "missing": "Vyplňte jméno a u každého zjištění, co se stalo a od kdy.",
+      "draftRestored": "Obnovili jsme rozpracované odevzdání z {when}.",
+      "draftDiscard": "Začít znovu",
+      "draftSaved": "Rozpracované uloženo v tomto prohlížeči",
+      "downloadFailed": "Stažení se nepovedlo. {error}",
+      "preparing": "Připravuji…",
+      "closed": "Příběh je odhalený, odevzdávání je uzavřené."
     },
     "manage": {
       "title": "Správa zadání",
@@ -224,19 +275,43 @@
       "story": "Skutečný příběh",
       "submissions": "Odevzdání",
       "noSubmissions": "Zatím nikdo neodevzdal.",
-      "name": "Student",
-      "when": "Odevzdáno",
-      "recall": "Nalezeno",
-      "precision": "Přesnost",
       "reveal": "Odhalit příběh studentům",
       "hide": "Skrýt příběh",
       "revealed": "Příběh je odhalený",
       "hidden": "Příběh je skrytý",
       "delete": "Smazat zadání",
-      "deleteConfirm": "Smazat zadání i všechna odevzdání? Nejde to vrátit.",
+      "deleteConfirm": "Smaže se zadání i všechna odevzdání a hodnocení. Nejde to vrátit.",
       "deleted": "Zadání smazáno",
-      "average": "Průměrně nalezeno"
-    }
+      "reviewSaved": "Hodnocení pro {name} uloženo",
+      "reviewFailed": "Hodnocení se nepodařilo uložit.",
+      "autoHit": "Automaticky: trefa – {point}",
+      "autoMiss": "Automaticky: netrefilo žádný bod příběhu",
+      "verdictFor": "Hodnocení zjištění {n}",
+      "accept": "Uznat",
+      "reject": "Neuznat",
+      "points": "Body",
+      "maxPoints": "Maximum bodů",
+      "comment": "Komentář pro studenta",
+      "commentPlaceholder": "Co se povedlo, co chybí…",
+      "commentHint": "Student hodnocení uvidí po odhalení příběhu.",
+      "saving": "Ukládám…",
+      "saveReview": "Uložit hodnocení",
+      "findingsCount": "{count, plural, one {# zjištění} few {# zjištění} other {# zjištění}}",
+      "auto": "auto: nalezeno {recall} %, přesnost {precision} %",
+      "pointsShort": "{points}/{max} b.",
+      "reviewed": "Ohodnoceno",
+      "notReviewed": "K ohodnocení",
+      "loadFailed": "Zadání se nepodařilo načíst. Zkuste to znovu.",
+      "hiddenToast": "Příběh je zase skrytý",
+      "revealedToast": "Příběh je odhalený studentům",
+      "actionFailed": "Akce se nepovedla. Zkuste to znovu.",
+      "deleteTitle": "Smazat zadání?",
+      "deleteFinal": "Smazat natrvalo",
+      "summary": "{count, plural, one {# odevzdání} few {# odevzdání} other {# odevzdání}}, ohodnoceno {reviewed}, průměrně nalezeno {avg} %",
+      "exportCsv": "Výsledky (CSV)"
+    },
+    "hiring": "Hodí se i na pohovory: kandidát dostane data a zadání jako student a vyhodnotí se stejně.",
+    "createMissing": "Vyberte dataset a vyplňte název a zadání."
   },
   "apiDocs": {
     "title": "API",
@@ -264,6 +339,8 @@
     "message": "Zpráva",
     "working": "Pracuji…",
     "placeholder": "Zeptejte se: Co kdyby…?",
-    "send": "Odeslat zprávu"
+    "send": "Odeslat zprávu",
+    "skip": "Zobrazit vše",
+    "connecting": "Připojuji se"
   }
 }

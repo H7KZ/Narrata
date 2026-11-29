@@ -62,7 +62,13 @@ export function DataGrid({
   const padBottom = virtual.getTotalSize() - (items.at(-1)?.end ?? 0);
 
   return (
-    <div ref={scroller} className="overflow-auto border border-rule bg-surface" style={{ maxHeight: height }}>
+    <div
+      ref={scroller}
+      tabIndex={0}
+      aria-label={caption}
+      className="overflow-auto rounded-[var(--radius-control)] border border-rule bg-surface"
+      style={{ maxHeight: height }}
+    >
       <table className="w-full border-collapse text-[13px]">
         {caption && <caption className="sr-only">{caption}</caption>}
         <thead className="sticky top-0 z-10 bg-surface-2">
@@ -110,7 +116,11 @@ export function DataGrid({
           {items.map((vi) => {
             const r = sorted[vi.index] ?? {};
             return (
-              <tr key={vi.key} className="odd:bg-surface even:bg-paper/60" style={{ height: ROW_HEIGHT }}>
+              <tr
+                key={vi.key}
+                className="odd:bg-surface even:bg-surface-2/60 hover:bg-teal-wash/60"
+                style={{ height: ROW_HEIGHT }}
+              >
                 {columns.map((c) => (
                   <td
                     key={c.name}

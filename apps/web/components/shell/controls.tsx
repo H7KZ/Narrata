@@ -38,7 +38,7 @@ export function LocaleSwitch({ className }: { className?: string }) {
             router.refresh();
           }}
           className={cn(
-            "h-7 rounded-[3px] px-2 text-xs font-medium uppercase text-slate transition-colors hover:text-ink",
+            "h-8 min-w-8 rounded-[4px] px-2 text-xs font-semibold uppercase text-slate transition-colors hover:bg-surface-2 hover:text-ink",
             locale === l && "bg-surface-2 text-ink",
           )}
         >

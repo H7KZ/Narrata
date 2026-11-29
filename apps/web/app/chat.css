@@ -210,6 +210,8 @@
   background: var(--surface);
 }
 .canvas-tabs {
+  /* more tabs than fit: the edge fades, so the row reads as scrollable */
+  mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
   display: flex;
   gap: 4px;
   padding: 0 20px;
@@ -299,4 +301,10 @@
     animation: none !important;
     transition: none !important;
   }
+}
+
+.composer .send:active:not(:disabled),
+.suggest button:active,
+.thinking-cancel:active {
+  transform: translateY(1px);
 }

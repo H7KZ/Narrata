@@ -46,17 +46,15 @@ describe("createSession", () => {
     });
   });
 
-  it("explains a server error and an unreachable API in Czech", async () => {
+  it("tells a server error (with its status) from an unreachable server, for the form to word", async () => {
     stub(Promise.resolve(new Response("boom", { status: 500 })));
     await expect(createSession(input)).resolves.toMatchObject({
       ok: false,
-      message: expect.stringContaining("HTTP 500"),
+      reason: "sendFailed",
+      status: 500,
     });
     stub(Promise.reject(new TypeError("fetch failed")));
-    await expect(createSession(input)).resolves.toMatchObject({
-      ok: false,
-      message: expect.stringContaining("nedostupné"),
-    });
+    await expect(createSession(input)).resolves.toMatchObject({ ok: false, reason: "serverDown" });
   });
 });
 

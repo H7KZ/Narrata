@@ -1,18 +1,21 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Eye } from "lucide-react";
+import { Eye, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { SessionState } from "@narrata/schema/api";
 import { apiUrl } from "../../lib/api";
 import { createLiveSource } from "../../lib/chat/liveSource";
+import { createPacer, markReplayed, resolveReplay } from "../../lib/chat/replay";
 import { remember } from "../../lib/history";
 import { StoryLoader } from "../brand/StoryLoader";
 import { ChatWorkspace } from "../chat/ChatWorkspace";
+import { useGallery } from "../gallery/GalleryGrid";
 import { StepList } from "../shell/AppShell";
+import { Button } from "../ui/button";
 import { Badge } from "../ui/primitives";
 import { StoryForm } from "./StoryForm";
 
@@ -58,7 +61,24 @@ function NewStory() {
 function Workspace({ session }: { session: SessionState }) {
   const t = useTranslations("studio");
   const readOnly = Boolean(session.gallery);
-  const source = useMemo(() => createLiveSource(session.id, { demo: readOnly }), [session.id, readOnly]);
+  const gallery = useGallery();
+  const title = gallery.data?.find((g) => g.slug === session.gallery)?.title ?? session.input.company;
+  // a gallery case plays like a live run the first time (paced replay); "Přehrát znovu" replays it
+  const [replay, setReplay] = useState<{ n: number; forced: boolean }>({ n: 0, forced: false });
+  const source = useMemo(() => {
+    const paced =
+      readOnly &&
+      (replay.forced ||
+        resolveReplay({
+          sessionId: session.id,
+          search: window.location.search,
+          env: process.env.NEXT_PUBLIC_REPLAY,
+          reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+          storage: window.localStorage,
+        }));
+    if (paced) markReplayed(session.id);
+    return createLiveSource(session.id, { demo: readOnly, ...(paced && { pace: createPacer() }) });
+  }, [session.id, readOnly, replay]);
   return (
     <div className="flex h-[calc(100dvh-3.5rem)] flex-col lg:h-dvh">
       <header className="flex min-h-16 items-center gap-3 border-b border-rule bg-surface px-5 py-2">
@@ -66,17 +86,30 @@ function Workspace({ session }: { session: SessionState }) {
           className="min-w-0 flex-1 truncate font-display text-lg font-bold text-ink"
           title={session.input.company}
         >
-          {session.input.company}
+          {title}
         </h1>
         {readOnly && (
-          <Badge tone="neutral" className="shrink-0">
-            <Eye className="size-3.5" aria-hidden />
-            {t("readOnly")}
-          </Badge>
+          <>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="shrink-0"
+              onClick={() => {
+                setReplay((r) => ({ n: r.n + 1, forced: true }));
+              }}
+            >
+              <RotateCcw />
+              <span className="hidden sm:inline">{t("replay")}</span>
+            </Button>
+            <Badge tone="neutral" className="shrink-0">
+              <Eye className="size-3.5" aria-hidden />
+              {t("readOnly")}
+            </Badge>
+          </>
         )}
       </header>
       <div className="min-h-0 flex-1">
-        <ChatWorkspace source={source} title={session.input.company} />
+        <ChatWorkspace key={replay.n} source={source} title={title} />
       </div>
     </div>
   );
@@ -98,6 +131,15 @@ export function Studio({ sessionId }: { sessionId: string | null }) {
       <div className="flex items-center gap-3 px-5 py-10 text-[15px] text-slate">
         <StoryLoader size={28} />
         {t("loading")}
+      </div>
+    );
+  if (q.isError)
+    return (
+      <div className="mx-auto max-w-xl px-5 py-16">
+        <p className="text-[17px] text-ink">{t("loadFailed")}</p>
+        <Button variant="secondary" className="mt-4" onClick={() => void q.refetch()}>
+          {t("retry")}
+        </Button>
       </div>
     );
   if (!q.data)
