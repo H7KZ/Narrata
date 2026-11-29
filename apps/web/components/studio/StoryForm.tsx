@@ -145,7 +145,7 @@ export function StoryForm({
               <button
                 type="button"
                 aria-label={t("removeFile", { name: f.name })}
-                className="text-slate hover:text-danger"
+                className="-m-1 inline-grid size-6 place-items-center rounded-[var(--radius-control)] text-slate transition-colors hover:bg-danger-wash hover:text-danger"
                 onClick={() => {
                   setFiles((all) => all.filter((_, j) => j !== i));
                 }}

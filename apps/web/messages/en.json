@@ -25,7 +25,11 @@
     "cancel": "Cancel",
     "save": "Save",
     "datasets": "{count, plural, one {# dataset} other {# datasets}}",
-    "close": "Close"
+    "close": "Close",
+    "skipToContent": "Skip to content",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyFailed": "Couldn't copy. Select the text and press Ctrl+C."
   },
   "llm": {
     "none": "No key: recorded examples only",

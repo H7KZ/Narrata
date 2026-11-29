@@ -23,18 +23,24 @@ export function StoryLoader({
       aria-label={label}
       className={cn("shrink-0", className)}
     >
-      <rect x="7" y="7.5" width="4" height="17" rx="1.4" className="fill-teal" />
-      <rect x="21" y="7.5" width="4" height="17" rx="1.4" className="fill-teal" />
+      <rect x="4" y="4" width="5.5" height="24" rx="2" className="fill-fis" />
+      <rect x="22.5" y="4" width="5.5" height="24" rx="2" className="fill-fis" />
       <path
-        d="M9 9.5 14.6 13.4 23 22.5"
+        d="M6.8 6.8 14 12.4 25.2 25.2"
         fill="none"
-        strokeWidth="3.2"
+        strokeWidth="4.4"
         strokeLinecap="round"
         strokeLinejoin="round"
         pathLength={100}
         className="story-loader-line stroke-fis"
       />
-      <circle cx="14.6" cy="13.4" r="2.8" className="story-loader-point fill-saffron" />
+      <circle
+        cx="14"
+        cy="12.4"
+        r="3.6"
+        strokeWidth="1.8"
+        className="story-loader-point fill-saffron stroke-surface"
+      />
       <style>{`
         .story-loader-line { stroke-dasharray: 100; animation: story-draw 1.6s var(--ease-out-soft) infinite; }
         .story-loader-point { animation: story-pulse 1.6s ease-in-out infinite; }

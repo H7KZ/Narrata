@@ -432,6 +432,19 @@ export function CurveEditor({ node }: NodeProps) {
                         }}
                       />
                     )}
+                    {/* invisible 32px touch target behind the small visible handle */}
+                    {!locked && (
+                      <circle
+                        className="handle-hit"
+                        aria-hidden="true"
+                        cx={hx}
+                        cy={hy}
+                        r={16}
+                        onPointerDown={(e) => {
+                          startDrag(e, p.id, "knot");
+                        }}
+                      />
+                    )}
                     <circle
                       className="handle"
                       role="slider"

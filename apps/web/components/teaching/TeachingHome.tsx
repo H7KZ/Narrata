@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Check, Copy, ExternalLink } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
@@ -13,11 +13,10 @@ import { useGallery } from "../gallery/GalleryGrid";
 import { StepList } from "../shell/AppShell";
 import { Button } from "../ui/button";
 import { Field, Input, Textarea } from "../ui/field";
+import { CopyButton } from "../ui/copy";
 import { Select, Switch } from "../ui/primitives";
 
 export function CopyField({ id, label, value }: { id: string; label: string; value: string }) {
-  const t = useTranslations("teaching");
-  const [copied, setCopied] = useState(false);
   return (
     <Field id={id} label={label}>
       <div className="flex gap-2">
@@ -30,20 +29,7 @@ export function CopyField({ id, label, value }: { id: string; label: string; val
             e.target.select();
           }}
         />
-        <Button
-          variant="secondary"
-          onClick={() => {
-            void navigator.clipboard.writeText(value).then(() => {
-              setCopied(true);
-              setTimeout(() => {
-                setCopied(false);
-              }, 1500);
-            });
-          }}
-        >
-          {copied ? <Check /> : <Copy />}
-          {copied ? t("copied") : t("copy")}
-        </Button>
+        <CopyButton value={value} />
       </div>
     </Field>
   );

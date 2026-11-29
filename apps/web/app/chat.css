@@ -300,3 +300,9 @@
     transition: none !important;
   }
 }
+
+.composer .send:active:not(:disabled),
+.suggest button:active,
+.thinking-cancel:active {
+  transform: translateY(1px);
+}

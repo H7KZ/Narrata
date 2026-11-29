@@ -25,7 +25,11 @@
     "cancel": "Zrušit",
     "save": "Uložit",
     "datasets": "{count, plural, one {# dataset} few {# datasety} other {# datasetů}}",
-    "close": "Zavřít"
+    "close": "Zavřít",
+    "skipToContent": "Přeskočit na obsah",
+    "copy": "Kopírovat",
+    "copied": "Zkopírováno",
+    "copyFailed": "Kopírování se nepovedlo. Označte text a stiskněte Ctrl+C."
   },
   "llm": {
     "none": "Bez klíče: jen nahrané ukázky",
