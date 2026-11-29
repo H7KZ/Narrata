@@ -20,7 +20,7 @@ on:
         description: Commit of the hackathon version (a3f748f = last commit before the Narrata rewrite)
         required: true
         type: string
-        default: a3f748f
+        default: a3f748f8e00d262523049c24bae586a41696c5c9
       domain:
         description: Public host name
         required: true
@@ -53,7 +53,7 @@ jobs:
           REF: ${{ inputs.ref }}
           DOMAIN: ${{ inputs.domain }}
         run: |
-          [[ "$REF" =~ ^[0-9a-f]{7,40}$ ]] || { echo '::error::ref must be a commit SHA'; exit 1; }
+          [[ "$REF" =~ ^[0-9a-f]{40}$ ]] || { echo '::error::ref must be a full 40-character commit SHA'; exit 1; }
           [[ "$DOMAIN" =~ ^[a-z0-9-]+\.jankominek\.com$ ]] || { echo '::error::domain must be a flat *.jankominek.com name'; exit 1; }
       - name: Check out controller
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
