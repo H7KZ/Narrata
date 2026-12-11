@@ -4,17 +4,16 @@
 #
 #   scripts/setup-github.sh            # interactive; REPO=owner/name overrides the target repository
 #
-# Creates the GitHub Environments `production` and `development`, sets their variables, generates
-# their app secrets, and stores the repository-wide SSH, backup and alert settings the workflows read.
+# Creates the GitHub Environment `production`, sets its variables, generates its app secrets, and stores the repository-wide SSH, backup and alert settings the workflows read.
 # Secret input is hidden and goes to `gh` on stdin, never on a command line. Re-running is safe:
 # existing generated secrets are kept (rotating POSTGRES_PASSWORD would lock the apps out of the
 # existing database volume).
 set -euo pipefail
 
 REPO="${REPO:-H7KZ/Narrata}"
-ENVIRONMENTS=(production development)
-declare -A PROJECT=([production]=prod [development]=dev)
-declare -A DOMAIN=([production]=narrata.jankominek.com [development]=narrata-dev.jankominek.com)
+ENVIRONMENTS=(production)
+declare -A PROJECT=([production]=prod)
+declare -A DOMAIN=([production]=narrata.jankominek.com)
 
 bold() { printf '\033[1m%s\033[0m\n' "$*"; }
 warn() { printf '\033[33mWARNING:\033[0m %s\n' "$*" >&2; }
@@ -101,7 +100,6 @@ This will:
   1. create (or update) the GitHub Environments: ${ENVIRONMENTS[*]}
   2. set Environment variables
        production:  PROJECT=${PROJECT[production]}  DOMAIN=${DOMAIN[production]}
-       development: PROJECT=${PROJECT[development]}   DOMAIN=${DOMAIN[development]}
   3. generate per Environment (openssl rand -hex 32; existing ones are kept):
        secrets POSTGRES_PASSWORD, CREDENTIALS_SECRET
   4. ask for repository-wide settings (hidden input for secrets, empty = skip):
@@ -120,7 +118,7 @@ confirm "Proceed?" || die "aborted"
 for environment in "${ENVIRONMENTS[@]}"; do
   bold ""
   bold "Environment $environment"
-  # Only workflows running from main may deploy to (or read the secrets of) either environment.
+  # Only workflows running from main may deploy to (or read the secrets of) the environment.
   gh api --method PUT "repos/$REPO/environments/$environment" --input - >/dev/null <<'JSON'
 {"deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}
 JSON
@@ -181,6 +179,6 @@ bold "Done."
 cat <<EOF
 Check: gh secret list --repo $REPO; gh variable list --repo $REPO
        gh secret list --repo $REPO --env production; gh variable list --repo $REPO --env production
-Next:  docs/deploy.md, "First deploy" (Host Sync, then Deploy development, then promote production).
+Next:  docs/deploy.md, "First deploy" (Host Sync, then Deploy production).
 Consider required reviewers on the production Environment (Settings > Environments > production).
 EOF

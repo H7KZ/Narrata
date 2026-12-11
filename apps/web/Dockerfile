@@ -1,5 +1,5 @@
 # Narrata web (Next.js standalone). The API is served on the same domain under /api (Traefik), so the
-# image is domain-agnostic: one build runs in development and production. NEXT_PUBLIC_API_URL is baked
+# image is domain-agnostic: it does not bake in the production host name. NEXT_PUBLIC_API_URL is baked
 # in at build time; only docker-compose.local.yml overrides it (http://localhost:4000, no proxy locally).
 
 ARG NODE_VERSION=22

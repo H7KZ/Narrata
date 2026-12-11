@@ -4,8 +4,8 @@
 set -euo pipefail
 set +x
 umask 077
-[[ $# == 2 && "$1" =~ ^(production|development)$ && "$2" == /* ]] || {
-  echo 'usage: render-env.sh <production|development> <absolute-new-dotenv>' >&2; exit 2;
+[[ $# == 2 && "$1" == production && "$2" == /* ]] || {
+  echo 'usage: render-env.sh production <absolute-new-dotenv>' >&2; exit 2;
 }
 output="$2"
 [[ ! -e "$output" && ! -L "$output" ]] || { echo 'ERROR: dotenv already exists' >&2; exit 1; }
