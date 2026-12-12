@@ -6,7 +6,7 @@
 # pipes it through zstd and age and uploads it. A producer must exit non-zero on any failure.
 # BACKUP_DRILL says how the weekly restore drill restores it; drill_check_<name with _> adds
 # repository-specific checks. Guide: https://github.com/H7KZ/Toolkit/tree/main/docs/backups.md
-# Only production is backed up: development data is disposable.
+# Production is the only application environment, so it is the only one backed up.
 # shellcheck disable=SC2034 # arrays are read by the toolkit
 
 declare -gA BACKUP_EXT BACKUP_PAUSE BACKUP_MIN_BYTES BACKUP_DRILL

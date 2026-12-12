@@ -5,34 +5,34 @@ Narrata runs on the shared `jankominek.com` VPS behind the Traefik of the
 and Ohlidame: immutable snapshots applied by the pinned [Toolkit](https://github.com/H7KZ/Toolkit)
 (`deployment/toolkit`, version in `deployment/toolkit.lock`) from GitHub Actions.
 
-| Environment | Domain                       | Compose project | Trigger                                    |
-| ----------- | ---------------------------- | --------------- | ------------------------------------------ |
-| development | `narrata-dev.jankominek.com` | `narrata-dev`   | every push to `main` (after `_verify.yml`) |
-| production  | `narrata.jankominek.com`     | `narrata`       | manual **Deploy**, `mode=promote`          |
+| Environment | Domain                   | Compose project | Trigger           |
+| ----------- | ------------------------ | --------------- | ----------------- |
+| production  | `narrata.jankominek.com` | `narrata`       | manual **Deploy** |
 
-Stack per environment (`deployment/<env>/`): `api` (2 replicas in production; Traefik routes `/api`,
-prefix stripped), `worker` (1, same image as the api), `web` (2 in production, Next.js), `postgres` (1,
-volume `narrata-postgres-volume-<env>`, private network `narrata-internal-network-<env>`). Development runs
-one replica of each. Images: `ghcr.io/h7kz/narrata/api`, `ghcr.io/h7kz/narrata/web`.
+Production is the only deployed environment; the development environment (`narrata-dev`) was retired on
+2026-12-12 (`docs/decisions.md`). A push to `main` deploys nothing.
+
+Stack (`deployment/production/`): `api` (2 replicas; Traefik routes `/api`, prefix stripped), `worker`
+(1, same image as the api), `web` (2, Next.js), `postgres` (1, volume `narrata-postgres-volume-production`,
+private network `narrata-internal-network-production`). Images: `ghcr.io/h7kz/narrata/api`,
+`ghcr.io/h7kz/narrata/web`.
 
 ## One-time setup
 
 1. **Infrastructure Traefik is up** on the host (`docker ps --filter label=com.docker.compose.project=global`).
    It owns ports 80/443 and the external `public-network`. Narrata has no ingress or monitoring stack.
-2. **Cloudflare DNS** in the `jankominek.com` zone, both **proxied** (orange cloud), pointing at the VPS:
-   - `A narrata` → VPS IPv4 (plus `AAAA` if the host has IPv6)
-   - `A narrata-dev` → VPS IPv4 (plus `AAAA`)
+2. **Cloudflare DNS** in the `jankominek.com` zone, **proxied** (orange cloud), pointing at the VPS:
+   `A narrata` → VPS IPv4 (plus `AAAA` if the host has IPv6).
 
-   Flat names on purpose: Universal SSL covers only one level (`*.jankominek.com`). SSL/TLS mode
-   **Full (strict)**; Traefik serves a valid Let's Encrypt certificate for each name.
+   Flat name on purpose: Universal SSL covers only one level (`*.jankominek.com`). SSL/TLS mode
+   **Full (strict)**; Traefik serves a valid Let's Encrypt certificate for it.
 
 3. **GitHub settings**: run `scripts/setup-github.sh` once (needs `gh auth login`). It creates the
-   Environments, sets the variables and generates the app secrets. Names it sets:
+   `production` Environment, sets its variables and generates the app secrets. Names it sets:
 
    | Scope                     | Secrets                                                                                                                                                                                                                                                              | Variables                   |
    | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
    | Environment `production`  | `POSTGRES_PASSWORD`, `CREDENTIALS_SECRET`                                                                                                                                                                                                                            | `PROJECT=prod`, `DOMAIN`    |
-   | Environment `development` | `POSTGRES_PASSWORD`, `CREDENTIALS_SECRET`                                                                                                                                                                                                                            | `PROJECT=dev`, `DOMAIN`     |
    | Repository                | `SSH_HOST`, `SSH_PORT`, `SSH_PRIVATE_KEY`, `SSH_HOST_FINGERPRINT`, `BACKUP_B2_KEY_ID`, `BACKUP_B2_KEY`, `BACKUP_AGE_RECIPIENT`, `BACKUP_B2_READER_KEY_ID`, `BACKUP_B2_READER_KEY`, `BACKUP_AGE_IDENTITY`, `HC_PING_KEY`, `ALERT_DISCORD_WEBHOOK_URL`, `RUNNER_TOKEN` | `SSH_USER`, `BACKUP_BUCKET` |
 
    Optional: Environment variable `WORKER_CONCURRENCY` (1-8, default 2). `RUNNER_TOKEN`, `HC_PING_KEY`
@@ -54,19 +54,18 @@ one replica of each. Images: `ghcr.io/h7kz/narrata/api`, `ghcr.io/h7kz/narrata/w
 1. **Infrastructure Traefik** healthy (above).
 2. **Host Sync** (`gh workflow run host-sync.yml`): installs the control copy `/opt/toolkit/narrata/`,
    `/etc/toolkit/narrata.env`, the backup timer (`BACKUP_AT`, :25 every 4 h) and runs the first backup.
-3. **Deploy development**: push to `main`, or `gh workflow run deploy.yml -f environment=development -f mode=build`.
-   The toolkit creates the network and volume, waits for container health and three green HTTPS checks of
-   `https://narrata-dev.jankominek.com/` and `/api/ready`, then the run publishes the qualified release manifest.
-4. **Promote production**: `gh workflow run deploy.yml -f environment=production -f mode=promote` (empty
-   `ref`/`run_id` = latest qualified development release). No rebuild: production runs the exact digests
-   development qualified, then the run tags `v<YYYY.MM.DD-N>` and publishes a GitHub Release.
+3. **Deploy production**: `gh workflow run deploy.yml -f mode=build` (empty `ref` = the workflow ref, `main`).
+   The run verifies the source (`_verify.yml`), builds the images, and the toolkit creates the network and
+   volume, waits for container health and green HTTPS checks of `https://narrata.jankominek.com/` and
+   `/api/ready`. The run then tags `v<YYYY.MM.DD-N>` and publishes a GitHub Release.
 
-Other Deploy inputs: `operation=stage` (snapshot without activating), `mode=reuse|existing` (existing images),
-`verify=false` (skip `_verify.yml`, manual runs only), `no_cache=true`.
+Other Deploy inputs: `operation=stage` (snapshot without activating), `mode=reuse` (default: reuse the
+`production-<sha>` images if they exist, else build), `mode=existing` (existing images or `digests` only),
+`verify=false` (skip `_verify.yml`), `no_cache=true`.
 
 ## Rollback
 
-**Actions → Rollback** (`rollback.yml`): `environment`, `operation=rollback`, `release_id=previous` (or a
+**Actions → Rollback** (`rollback.yml`): `operation=rollback`, `release_id=previous` (or a
 version such as `2026.11.28-12`, or `operation=activate` for a staged snapshot, `operation=reconcile` to
 re-apply `current`). It restores the saved Compose model and image digests; it never rolls the database back.
 A failed health gate during Deploy already keeps the running release. Schema migrations run at api/worker
@@ -76,7 +75,7 @@ start and are forward-only, so rolling back across a migration needs a restored 
 
 - Component `postgres` (`deployment/backup/components.sh`): production `pg_dump --format=custom`, zstd +
   age encrypted, uploaded to B2 every 4 h at :25 UTC (host-wide stagger: Ohlidame :15, Narrata :25,
-  Kreditozrouti :35, PortfolioV7 :45, Infrastructure :55). Development is not backed up.
+  Kreditozrouti :35, PortfolioV7 :45, Infrastructure :55).
 - **Backup Verify** (`backup-verify.yml`) checks freshness daily and runs a weekly restore drill into a
   throwaway `postgres:17` container with the read-only key and `BACKUP_AGE_IDENTITY`.
 - Restore: Toolkit [backups guide](https://github.com/H7KZ/Toolkit/tree/main/docs/backups.md)
@@ -92,8 +91,8 @@ sealed key no longer opens) and per-client job counting restarts.
 
 1. Pick a quiet moment (no active jobs: `SELECT count(*) FROM jobs WHERE state IN ('queued','running')`).
 2. `openssl rand -hex 32 | gh secret set CREDENTIALS_SECRET --env production --repo H7KZ/Narrata`
-3. Redeploy the same images: **Deploy**, `environment=production`, `mode=promote` (or `mode=reuse` with
-   the current `ref`). api and worker restart with the new key together.
+3. Redeploy the same images: **Deploy**, `mode=reuse` with the current `ref`. api and worker restart with
+   the new key together.
 
 Never rotate `POSTGRES_PASSWORD` by only changing the secret: Postgres keeps the password it was
 initialised with. Run `ALTER USER narrata PASSWORD '...'` in the container first, then update the secret

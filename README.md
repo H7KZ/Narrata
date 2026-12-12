@@ -48,7 +48,7 @@ Three rules hold everything together:
 | `packages/agents`    | LLM agents A1–A5, what-if                                                  |
 | `packages/analytics` | DuckDB compute: evidence, dashboard, detective, exports, Parquet packing   |
 | `packages/llm`       | the only LLM entry point: providers, BYOK, SSRF guard, cache               |
-| `deployment/`        | production / development compose, toolkit, backups                         |
+| `deployment/`        | production compose, toolkit, backups                                       |
 
 ## Develop
 
@@ -68,7 +68,8 @@ Without a key, only recorded examples replay (no LLM spend). Add your key in the
 ## Deploy
 
 Same pattern as the other H7KZ services: GHCR images, the pinned toolkit, Traefik on the shared VPS.
-Development deploys from `main`, production by promotion. Runbook: [docs/deploy.md](docs/deploy.md).
+Production deploys by a manual **Deploy** run; there is no deployed development environment. Runbook:
+[docs/deploy.md](docs/deploy.md).
 
 ## More
 

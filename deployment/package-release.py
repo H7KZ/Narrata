@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Package deployment contents and the complete app digest set for toolkit release."""
 
-import base64
 import hashlib
 import json
 import os
@@ -27,7 +26,7 @@ def main():
     slug = repository.split("/")[-1].lower()
     require(repository.lower() == "h7kz/narrata", "unexpected repository")
     target = os.environ["TARGET_ENVIRONMENT"]
-    require(target in ("production", "development"), "invalid environment")
+    require(target == "production", "invalid environment")
     commit = os.environ["SOURCE_COMMIT"]
     require(re.fullmatch(r"[a-f0-9]{40}", commit), "source_commit must be a full SHA")
     run, attempt = os.environ["GITHUB_RUN_ID"], os.environ["GITHUB_RUN_ATTEMPT"]
@@ -55,7 +54,6 @@ def main():
     domain = os.environ["APP_DOMAIN"]
     require(re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?", domain), "DOMAIN must be a hostname")
     health = [f"https://{domain}/", f"https://{domain}/api/ready"]
-    project = slug + ("-dev" if target == "development" else "")
     manifest = {
         "schema_version": 1,
         "repository": slug,
@@ -63,29 +61,12 @@ def main():
         # A rerun attempt of the same workflow run gets its own snapshot.
         "release_id": version if attempt == "1" else f"{version}.{attempt}",
         "source_commit": commit,
-        "project": project,
+        "project": slug,
         "compose_files": [f"{target}/networks.yml", f"{target}/volumes.yml", f"{target}/docker-compose.{target}.yml"],
         "images": images,
         "health_urls": health,
         "environment_variables": variables,
     }
-    encoded = os.environ.get("QUALIFICATION_B64", "")
-    if encoded:
-        raw = base64.b64decode(encoded, validate=True)
-        require(base64.b64encode(raw).decode("ascii") == encoded, "noncanonical qualification encoding")
-        checksum = os.environ.get("QUALIFICATION_SHA256", "")
-        require(re.fullmatch(r"[a-f0-9]{64}", checksum) and hashlib.sha256(raw).hexdigest() == checksum, "qualification artifact checksum mismatch")
-        document = json.loads(raw)
-        require(set(document) == {"schema_version", "repository", "workflow_path", "workflow_run_id", "workflow_run_attempt", "environment", "source_commit", "services"}, "unexpected qualification fields")
-        require(raw == (json.dumps(document, sort_keys=True, indent=2) + "\n").encode("utf-8"), "noncanonical qualification JSON")
-        expected_workflow = ".github/workflows/deploy.yml"
-        require(document.get("schema_version") == 1 and document.get("repository") == repository and document.get("environment") == "development" and document.get("workflow_path") == expected_workflow, "qualification identity mismatch")
-        require(document.get("source_commit") == commit, "qualification source mismatch")
-        require(all(isinstance(document.get(key), str) and re.fullmatch(r"[1-9][0-9]*", document[key]) for key in ("workflow_run_id", "workflow_run_attempt")), "invalid qualification run identity")
-        require(document.get("services") == {key: digests[key] for key in APP_SERVICES}, "promotion must use every qualified application digest together")
-        manifest["qualification"] = document
-    else:
-        require(not os.environ.get("QUALIFICATION_SHA256"), "qualification checksum requires a manifest")
     # Only the selected Compose model and its support files enter the archive.
     members = [source / "toolkit.lock"]
     members += [source / target] + sorted((source / target).rglob("*"))

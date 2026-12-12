@@ -24,11 +24,10 @@
 #   middleware is attached, and Infrastructure's Traefik sets writeTimeout 0 on websecure.
 #
 # Router Naming:
-#   Every Traefik router/middleware/service name below is suffixed with ${PROJECT}, and development
-#   uses the same shape. PROJECT comes from the GitHub Environment variable `vars.PROJECT`, which is
-#   scoped per environment, so it MUST differ between production and development. Both stacks
-#   register with the one shared Traefik; identical router names would collide and one environment
-#   would silently take over the other's routes. Do not drop the ${PROJECT} suffix.
+#   Every Traefik router/middleware/service name below is suffixed with ${PROJECT}, which comes from
+#   the GitHub Environment variable `vars.PROJECT`. Every stack on the host registers with the one
+#   shared Traefik; identical router names would collide and one stack would silently take over the
+#   other's routes. Do not drop the ${PROJECT} suffix.
 #
 # Required Environment Variables (release dotenv from deployment/render-env.sh + toolkit manifest):
 #   - IMAGE_REGISTRY, IMAGE_PREFIX, API_IMAGE_REFERENCE, WEB_IMAGE_REFERENCE, *_IMAGE_TAG

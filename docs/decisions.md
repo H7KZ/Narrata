@@ -12,6 +12,18 @@ Template:
 - **Affects:** <workspaces / files>
 ```
 
+## 2026-12-12 — Development environment retired
+
+- **Decision:** the deployed development environment (`narrata-dev.jankominek.com`, compose project
+  `narrata-dev`) is removed. Production is the only deployed environment and deploys by a manual
+  **Deploy** run that builds (or reuses) its own images; promote mode and the qualified development
+  release manifest are gone, and a push to `main` deploys nothing. Local development tooling is unchanged.
+  Supersedes the "Deploy" bullet of the Productization entry.
+- **Why:** owner decision; the VPS no longer runs the development stack.
+- **Who:** owner.
+- **Affects:** `deployment/`, `.github/workflows/deploy.yml`, `_deploy.yml`, `_build.yml`, `rollback.yml`,
+  `scripts/setup-github.sh`, `docs/deploy.md`.
+
 ## 2026-11-28 — Productization: Story2Data becomes Narrata (supersedes hackathon scope)
 
 - **Decision:**

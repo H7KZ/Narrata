@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
  * Traefik's PathPrefix is a plain string prefix: `PathPrefix(`/api`)` also captures web pages such as
  * `/api-docs`, which then 404 on the API. The API router must match `/api` and `/api/...` only.
  */
-const environments = ["development", "production"] as const;
+const environments = ["production"] as const;
 
 function apiRule(environment: (typeof environments)[number]): string {
   const file = fileURLToPath(

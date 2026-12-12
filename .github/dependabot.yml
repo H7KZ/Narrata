@@ -65,7 +65,6 @@ updates:
   - package-ecosystem: docker-compose
     directories:
       - "/"
-      - "/deployment/development"
       - "/deployment/production"
     multi-ecosystem-group: all-dependencies
     patterns: ["*"]
